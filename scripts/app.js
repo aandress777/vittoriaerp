@@ -5,10 +5,10 @@
    ========================================================= */
 (() => {
   'use strict';
-
+ 
   /* ---------------- CONFIGURACIÓN ---------------- */
   const STORAGE_KEY = 'vittoria_erp_v1';
-
+ 
   const ESTADOS = {
     pendiente:  { label: 'Pendiente',  cls: 'st-pendiente',  aviso: null },
     reservado:  { label: 'Reservado',  cls: 'st-reservado',  aviso: 'Le avisé que su pedido quedó reservado' },
@@ -34,15 +34,16 @@
     pendiente: 'Reabrir como pendiente', reservado: 'Reservar con fecha', confirmado: 'Confirmar pedido',
     enviado: 'Marcar como enviado', entregado: 'Marcar como entregado', cancelado: 'Cancelar', devuelto: 'Marcar devolución'
   };
-
+ 
   const REGIONES = ['Arica y Parinacota', 'Tarapacá', 'Antofagasta', 'Atacama', 'Coquimbo', 'Valparaíso', 'Metropolitana',
     "O'Higgins", 'Maule', 'Ñuble', 'Biobío', 'La Araucanía', 'Los Ríos', 'Los Lagos', 'Aysén', 'Magallanes'];
   const METODOS_PAGO = ['Pago contra entrega', 'Transferencia', 'Efectivo', 'Débito / Crédito', 'Mercado Pago', 'Otro'];
   const TRANSPORTADORAS = ['Starken', 'Chilexpress', 'Blue Express', 'Correos de Chile', '99 Minutos', 'Shippify', 'Otra'];
+  const CATEGORIAS_GASTO = ['Plan del número / teléfono', 'Shopify / página web', 'Publicidad (Ads)', 'Dropi', 'Packaging y regalos', 'Apps y software', 'Envíos', 'Comisiones bancarias', 'Otros'];
   const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const MESES_C = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-
+ 
   const ICON = {
     eye: '<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
     edit: '<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>',
@@ -55,6 +56,7 @@
     upload: '<svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
     left: '<svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>',
     right: '<svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>',
+    card: '<svg viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/><line x1="5" y1="15" x2="9" y2="15"/></svg>',
     copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
     bag: '<svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>',
     users: '<svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>',
@@ -62,7 +64,7 @@
     check: '<svg viewBox="0 0 24 24"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
     truck: '<svg viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>'
   };
-
+ 
   /* ---------------- UTILIDADES ---------------- */
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -128,12 +130,12 @@
   const slug = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '');
   const normaliza = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const badge = estado => `<span class="badge ${ESTADOS[estado]?.cls || ''}">${ESTADOS[estado]?.label || esc(estado)}</span>`;
-
+ 
   /* ---------------- BASE DE DATOS ---------------- */
   function nuevaDB() {
     return {
       version: 1,
-      clientes: [], productos: [], pedidos: [], tareas: [],
+      clientes: [], productos: [], pedidos: [], tareas: [], gastos: [],
       seq: { pedido: 0 },
       config: {
         tienda: 'Vittoria Beauty',
@@ -148,7 +150,7 @@
     const out = Object.assign({}, base, d || {});
     out.config = Object.assign({}, base.config, (d && d.config) || {});
     out.seq = Object.assign({}, base.seq, (d && d.seq) || {});
-    ['clientes', 'productos', 'pedidos', 'tareas'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
+    ['clientes', 'productos', 'pedidos', 'tareas', 'gastos'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
     out.pedidos.forEach(p => {
       p.items = Array.isArray(p.items) ? p.items : [];
       p.avisos = p.avisos || {};
@@ -167,7 +169,7 @@
     }
   }
   let DB = cargar();
-
+ 
   function guardar() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(DB));
@@ -176,13 +178,14 @@
     }
     actualizarChrome();
   }
-
+ 
   const cliente = id => DB.clientes.find(c => c.id === id);
   const producto = id => DB.productos.find(p => p.id === id);
   const pedido = id => DB.pedidos.find(p => p.id === id);
   const tarea = id => DB.tareas.find(t => t.id === id);
+  const gasto = id => DB.gastos.find(g => g.id === id);
   const nombreCliente = p => cliente(p.clienteId)?.nombre || p.clienteNombre || '(clienta eliminada)';
-
+ 
   function calc(p) {
     const subtotal = sum(p.items, i => num(i.precio) * num(i.cantidad));
     const costoProd = sum(p.items, i => num(i.costo) * num(i.cantidad));
@@ -193,12 +196,12 @@
   const tieneGananciaReal = p => p.gananciaReal !== null && p.gananciaReal !== undefined && p.gananciaReal !== '';
   const gananciaDe = p => (p.estado === 'entregado' && tieneGananciaReal(p)) ? num(p.gananciaReal) : calc(p).gananciaEst;
   const avisoPendiente = p => !!ESTADOS[p.estado]?.aviso && !p.avisos[p.estado];
-
+ 
   function siguienteNumero() {
     DB.seq.pedido = (DB.seq.pedido || 0) + 1;
     return 'VB-' + String(DB.seq.pedido).padStart(4, '0');
   }
-
+ 
   function aplicarEstado(p, nuevo, fecha) {
     if (p.estado === nuevo) return;
     const f = fecha || hoy();
@@ -210,7 +213,7 @@
     if (nuevo === 'devuelto') p.fechaDevuelto = f;
     p.historial.push({ estado: nuevo, fecha: ahoraISO() });
   }
-
+ 
   /* ---------------- WHATSAPP ---------------- */
   function telWA(t) {
     let d = String(t || '').replace(/\D/g, '');
@@ -245,7 +248,7 @@
     if (!t) { toast('Esta clienta no tiene teléfono registrado.', 'error'); return; }
     window.open(`https://wa.me/${t}${texto ? '?text=' + encodeURIComponent(texto) : ''}`, '_blank', 'noopener');
   }
-
+ 
   /* ---------------- UI: TOAST / MODAL / CONFIRMAR ---------------- */
   function toast(msg, tipo = 'ok') {
     const el = document.createElement('div');
@@ -255,7 +258,7 @@
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show')));
     setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 400); }, 3400);
   }
-
+ 
   function abrirModal({ titulo, cuerpo, pie = '', ancho = 'md', alMontar }) {
     const m = $('#modal');
     m.querySelector('.modal').className = 'modal modal-' + ancho;
@@ -272,7 +275,7 @@
     $('#modal').hidden = true;
     document.body.classList.remove('no-scroll');
   }
-
+ 
   function confirmar(msg, { ok = 'Confirmar', peligro = false } = {}) {
     return new Promise(res => {
       const box = $('#confirmBox');
@@ -286,17 +289,17 @@
       $('#confirmCancel').onclick = () => fin(false);
     });
   }
-
+ 
   const opciones = (lista, sel, vacio) =>
     (vacio !== undefined ? `<option value="">${esc(vacio)}</option>` : '') +
     lista.map(o => {
       const [v, t] = Array.isArray(o) ? o : [o, o];
       return `<option value="${esc(v)}" ${String(v) === String(sel ?? '') ? 'selected' : ''}>${esc(t)}</option>`;
     }).join('');
-
+ 
   const vacioHTML = (icono, texto, boton = '') =>
     `<div class="empty"><div class="em-icon">${ICON[icono] || ''}</div><p>${texto}</p>${boton}</div>`;
-
+ 
   /* ---------------- ESTADO DE LA INTERFAZ ---------------- */
   const UI = {
     dash: { periodo: 'mes' },
@@ -304,9 +307,10 @@
     clientes: { q: '' },
     productos: { q: '', cat: 'todas' },
     tareas: { filtro: 'pendientes' },
+    gastos: { periodo: 'mes', cat: 'todas' },
     cal: { y: new Date().getFullYear(), m: new Date().getMonth() }
   };
-
+ 
   /* =========================================================
      DASHBOARD
      ========================================================= */
@@ -323,7 +327,35 @@
     return { ini: isoDe(ini), fin: isoDe(fin) };
   }
   const enRango = (iso, r) => !!iso && String(iso).slice(0, 10) >= r.ini && String(iso).slice(0, 10) <= r.fin;
-
+ 
+  /* Gastos: los mensuales se cobran todos los meses desde su primera fecha
+     hasta su fecha de término (si tiene), sin pasar del mes actual. */
+  function ocurrenciasGastos(r) {
+    const out = [];
+    const h = new Date();
+    const limiteMes = isoDe(new Date(h.getFullYear(), h.getMonth() + 1, 0));
+    DB.gastos.forEach(g => {
+      if (g.tipo === 'mensual') {
+        const ini = fechaDe(g.fecha);
+        if (!ini) return;
+        const finG = g.fechaFin || '9999-12-31';
+        let y = ini.getFullYear(), m = ini.getMonth();
+        for (let i = 0; i < 600; i++) {
+          const ultimo = new Date(y, m + 1, 0).getDate();
+          const f = isoDe(new Date(y, m, Math.min(ini.getDate(), ultimo)));
+          if (f > limiteMes || f > finG || f > r.fin) break;
+          if (f >= r.ini) out.push({ g, fecha: f, monto: num(g.monto) });
+          m++; if (m > 11) { m = 0; y++; }
+        }
+      } else if (enRango(g.fecha, r)) out.push({ g, fecha: g.fecha, monto: num(g.monto) });
+    });
+    return out.sort((a, b) => b.fecha.localeCompare(a.fecha));
+  }
+  const gastosEnRango = r => sum(ocurrenciasGastos(r), o => o.monto);
+  const gananciaRealEnRango = r => sum(DB.pedidos.filter(p => p.estado === 'entregado' && enRango(p.fechaEntregado || p.fechaPedido, r)), gananciaDe);
+  const gastoActivo = g => g.tipo === 'mensual' && (!g.fechaFin || g.fechaFin >= hoy());
+  const fijosMensuales = () => sum(DB.gastos.filter(gastoActivo), g => num(g.monto));
+ 
   function renderDashboard(el) {
     const vacio = !DB.pedidos.length && !DB.productos.length && !DB.clientes.length;
     if (vacio) {
@@ -341,7 +373,7 @@
         </div>`;
       return;
     }
-
+ 
     const r = rangoPeriodo(UI.dash.periodo);
     const peds = DB.pedidos;
     const ventas = peds.filter(p => VENDIDOS.includes(p.estado) && enRango(p.fechaPedido, r));
@@ -357,28 +389,30 @@
     const ticket = ventas.length ? totVentas / ventas.length : 0;
     const nuevas = DB.clientes.filter(c => enRango(c.creado, r)).length;
     const pedsPeriodo = peds.filter(p => enRango(p.fechaPedido, r));
-
+    const gastosPer = gastosEnRango(r);
+    const neta = ganReal - gastosPer;
+ 
     // Recordatorio de respaldo
     const ult = DB.config.ultimoRespaldo;
     const diasResp = ult ? Math.floor((Date.now() - new Date(ult)) / 86400000) : null;
     const banner = (DB.pedidos.length && (diasResp === null || diasResp >= 7))
       ? `<div class="banner"><p>${diasResp === null ? 'Aún no has descargado un <b>respaldo</b> de tus datos.' : `Tu último <b>respaldo</b> fue hace ${diasResp} días.`} Tus datos viven en este navegador: descarga un respaldo seguido para no perder nada.</p>
          <button class="btn btn-rosa btn-sm" data-action="exportar">${ICON.download} Descargar respaldo</button></div>` : '';
-
+ 
     // Próximas entregas (reservas y pedidos con fecha deseada)
     const proximas = peds
       .filter(p => EN_CURSO.includes(p.estado) && p.fechaEntregaDeseada)
       .sort((a, b) => a.fechaEntregaDeseada.localeCompare(b.fechaEntregaDeseada))
       .slice(0, 7);
-
+ 
     const avisos = peds.filter(avisoPendiente)
       .sort((a, b) => (b.historial.at(-1)?.fecha || '').localeCompare(a.historial.at(-1)?.fecha || ''))
       .slice(0, 7);
-
+ 
     const tareasPend = DB.tareas.filter(t => !t.hecha)
       .sort((a, b) => (a.fecha || '9999').localeCompare(b.fecha || '9999'))
       .slice(0, 6);
-
+ 
     // Top productos del período
     const top = {};
     ventas.forEach(p => p.items.forEach(i => {
@@ -388,11 +422,11 @@
       top[k].monto += num(i.cantidad) * num(i.precio);
     }));
     const topList = Object.values(top).sort((a, b) => b.cant - a.cant).slice(0, 5);
-
+ 
     // Distribución por estado (período)
     const porEstado = Object.keys(ESTADOS).map(k => [k, pedsPeriodo.filter(p => p.estado === k).length]);
     const maxEstado = Math.max(1, ...porEstado.map(x => x[1]));
-
+ 
     el.innerHTML = `
       ${banner}
       <div class="toolbar">
@@ -401,8 +435,8 @@
             .map(([k, t]) => `<button class="chip ${UI.dash.periodo === k ? 'active' : ''}" data-action="periodo" data-p="${k}">${t}</button>`).join('')}
         </div>
       </div>
-
-      <div class="kpis">
+ 
+      <div class="kpis kpis-6">
         <div class="kpi dark">
           <div class="kpi-label">Ventas confirmadas</div>
           <div class="kpi-value">${clp(totVentas)}</div>
@@ -412,6 +446,16 @@
           <div class="kpi-label">Ganancia real</div>
           <div class="kpi-value ${ganReal < 0 ? 'neg' : ''}">${clp(ganReal)}</div>
           <div class="kpi-foot"><b>${entregados.length}</b> entregados · margen ${margen.toFixed(1).replace('.', ',')}%</div>
+        </div>
+        <div class="kpi dark">
+          <div class="kpi-label">Ganancia neta</div>
+          <div class="kpi-value" style="color:${neta < 0 ? '#ff8a95' : 'var(--rosa)'}">${clp(neta)}</div>
+          <div class="kpi-foot">Ganancia real menos gastos del período</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Gastos</div>
+          <div class="kpi-value">${clp(gastosPer)}</div>
+          <div class="kpi-foot">Fijos mensuales <b>${clp(fijosMensuales())}</b> · <a href="#gastos">ver gastos</a></div>
         </div>
         <div class="kpi">
           <div class="kpi-label">Pedidos en curso</div>
@@ -424,12 +468,12 @@
           <div class="kpi-foot"><b>${peds.filter(avisoPendiente).length}</b> avisos pendientes · <b>${nuevas}</b> clientas nuevas</div>
         </div>
       </div>
-
+ 
       <div class="grid grid-3">
         <div class="card span-2">
           <div class="card-head">
-            <h3>Ventas y ganancia · últimos 6 meses</h3>
-            <div class="legend"><span><i style="background:var(--negro)"></i>Ventas</span><span><i style="background:var(--rosa)"></i>Ganancia real</span></div>
+            <h3>Ventas, ganancia y gastos · últimos 6 meses</h3>
+            <div class="legend"><span><i style="background:var(--negro)"></i>Ventas</span><span><i style="background:var(--rosa)"></i>Ganancia real</span><span><i style="background:#c4c4cc"></i>Gastos</span></div>
           </div>
           ${graficoMeses()}
         </div>
@@ -444,7 +488,7 @@
               </div>`).join('')}
           </div>
         </div>
-
+ 
         <div class="card">
           <div class="card-head"><h3>Próximas entregas</h3><a class="link" href="#calendario">Ver calendario</a></div>
           ${proximas.length ? `<div class="list">${proximas.map(p => {
@@ -456,7 +500,7 @@
             </div>`;
           }).join('')}</div>` : `<p class="muted">No hay entregas con fecha agendada.</p>`}
         </div>
-
+ 
         <div class="card">
           <div class="card-head"><h3>Avisos pendientes</h3><span class="tag rosa">${peds.filter(avisoPendiente).length}</span></div>
           ${avisos.length ? `<div class="list">${avisos.map(p => `
@@ -469,7 +513,7 @@
               <label class="aviso-chk" title="Marcar como avisada"><input type="checkbox" data-aviso="${p.estado}" data-id="${p.id}"> Avisé</label>
             </div>`).join('')}</div>` : `<p class="muted">¡Todo al día! Todas tus clientas están avisadas 💕</p>`}
         </div>
-
+ 
         <div class="card">
           <div class="card-head"><h3>Tareas pendientes</h3><a class="link" href="#tareas">Ver todas</a></div>
           ${tareasPend.length ? `<div class="list">${tareasPend.map(t => `
@@ -483,7 +527,7 @@
             </div>`).join('')}</div>` : `<p class="muted">No tienes tareas pendientes.</p>`}
           <button class="btn btn-ghost btn-sm" style="margin-top:12px" data-action="nueva-tarea">${ICON.plus} Nueva tarea</button>
         </div>
-
+ 
         <div class="card span-2">
           <div class="card-head"><h3>Productos más vendidos</h3><span class="muted small">período</span></div>
           ${topList.length ? `<div class="table-wrap" style="box-shadow:none"><table>
@@ -491,7 +535,7 @@
             <tbody>${topList.map(t => `<tr><td class="cell-main">${esc(t.nombre)}</td><td class="num">${t.cant}</td><td class="num">${clp(t.monto)}</td></tr>`).join('')}</tbody>
           </table></div>` : `<p class="muted">Aún no hay ventas confirmadas en este período.</p>`}
         </div>
-
+ 
         <div class="card">
           <div class="card-head"><h3>Resumen rápido</h3></div>
           <dl class="info-list">
@@ -499,12 +543,13 @@
             <dt>Productos activos</dt><dd>${DB.productos.filter(p => p.activo !== false).length}</dd>
             <dt>Pedidos totales</dt><dd>${peds.length}</dd>
             <dt>Ventas entregadas</dt><dd>${clp(ventasEnt)}</dd>
+            <dt>Gastos del período</dt><dd>${clp(gastosPer)}</dd>
             <dt>Cancelados</dt><dd>${pedsPeriodo.filter(p => p.estado === 'cancelado').length} en el período</dd>
           </dl>
         </div>
       </div>`;
   }
-
+ 
   function graficoMeses() {
     const h = new Date();
     const meses = [];
@@ -513,13 +558,13 @@
       const r = { ini: isoDe(d), fin: isoDe(new Date(d.getFullYear(), d.getMonth() + 1, 0)) };
       const v = sum(DB.pedidos.filter(p => VENDIDOS.includes(p.estado) && enRango(p.fechaPedido, r)), p => calc(p).total);
       const g = sum(DB.pedidos.filter(p => p.estado === 'entregado' && enRango(p.fechaEntregado || p.fechaPedido, r)), gananciaDe);
-      meses.push({ label: MESES_C[d.getMonth()], v, g });
+      meses.push({ label: MESES_C[d.getMonth()], v, g, x: gastosEnRango(r) });
     }
     const W = 640, H = 250, top = 24, bottom = 34, left = 10;
-    const max = Math.max(1, ...meses.map(m => Math.max(m.v, m.g)));
+    const max = Math.max(1, ...meses.map(m => Math.max(m.v, m.g, m.x)));
     const ch = H - top - bottom;
     const gw = (W - left * 2) / meses.length;
-    const bw = Math.min(30, gw / 3.2);
+    const bw = Math.min(24, gw / 4.4);
     let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Ventas y ganancia por mes">`;
     for (let i = 0; i <= 4; i++) {
       const y = top + (ch / 4) * i;
@@ -529,16 +574,20 @@
       const cx = left + gw * i + gw / 2;
       const hv = (Math.max(0, m.v) / max) * ch;
       const hg = (Math.max(0, m.g) / max) * ch;
-      const yv = top + ch - hv, yg = top + ch - hg;
-      s += `<rect x="${cx - bw - 3}" y="${yv}" width="${bw}" height="${hv}" rx="5" fill="#111"><title>Ventas ${m.label}: ${clp(m.v)}</title></rect>`;
-      s += `<rect x="${cx + 3}" y="${yg}" width="${bw}" height="${hg}" rx="5" fill="#e05a97"><title>Ganancia ${m.label}: ${clp(m.g)}</title></rect>`;
-      if (m.v) s += `<text x="${cx - bw / 2 - 3}" y="${yv - 6}" text-anchor="middle" font-size="10.5" fill="#555">${clpCorto(m.v)}</text>`;
-      if (m.g) s += `<text x="${cx + bw / 2 + 3}" y="${yg - 6}" text-anchor="middle" font-size="10.5" fill="#c63f7d">${clpCorto(m.g)}</text>`;
+      const hx = (Math.max(0, m.x) / max) * ch;
+      const yv = top + ch - hv, yg = top + ch - hg, yx = top + ch - hx;
+      const x1 = cx - bw * 1.5 - 4, x2 = cx - bw / 2, x3 = cx + bw / 2 + 4;
+      s += `<rect x="${x1}" y="${yv}" width="${bw}" height="${hv}" rx="4" fill="#111"><title>Ventas ${m.label}: ${clp(m.v)}</title></rect>`;
+      s += `<rect x="${x2}" y="${yg}" width="${bw}" height="${hg}" rx="4" fill="#e05a97"><title>Ganancia real ${m.label}: ${clp(m.g)}</title></rect>`;
+      s += `<rect x="${x3}" y="${yx}" width="${bw}" height="${hx}" rx="4" fill="#c4c4cc"><title>Gastos ${m.label}: ${clp(m.x)}</title></rect>`;
+      if (m.v) s += `<text x="${x1 + bw / 2}" y="${yv - 6}" text-anchor="middle" font-size="9.5" fill="#555">${clpCorto(m.v)}</text>`;
+      if (m.g) s += `<text x="${x2 + bw / 2}" y="${yg - 6}" text-anchor="middle" font-size="9.5" fill="#c63f7d">${clpCorto(m.g)}</text>`;
+      if (m.x) s += `<text x="${x3 + bw / 2}" y="${yx - 6}" text-anchor="middle" font-size="9.5" fill="#8a8a8f">${clpCorto(m.x)}</text>`;
       s += `<text x="${cx}" y="${H - 10}" text-anchor="middle" font-size="12" fill="#8a8a8f" style="text-transform:capitalize">${m.label}</text>`;
     });
     return s + '</svg>';
   }
-
+ 
   /* =========================================================
      PEDIDOS
      ========================================================= */
@@ -561,7 +610,7 @@
     $('#soloAvisos').addEventListener('change', e => { UI.pedidos.soloAvisos = e.target.checked; pintarPedidos(); });
     pintarPedidos();
   }
-
+ 
   function pintarPedidos() {
     const cont = $('#pedidosLista');
     if (!cont) return;
@@ -575,13 +624,13 @@
       return normaliza([p.numero, nombreCliente(p), c.telefono, c.comuna, p.dropiRef, p.tracking, p.items.map(i => i.nombre).join(' ')].join(' ')).includes(q);
     });
     lista.sort((a, b) => (b.fechaPedido || '').localeCompare(a.fechaPedido || '') || (b.numero || '').localeCompare(a.numero || ''));
-
+ 
     if (!DB.pedidos.length) {
       cont.innerHTML = vacioHTML('bag', 'Aún no tienes pedidos registrados.', `<button class="btn btn-primary" data-action="nuevo-pedido">${ICON.plus} Crear primer pedido</button>`);
       return;
     }
     if (!lista.length) { cont.innerHTML = vacioHTML('search', 'No hay pedidos que coincidan con el filtro.'); return; }
-
+ 
     cont.innerHTML = `<div class="table-wrap"><table class="tbl-pedidos">
       <thead><tr>
         <th>Pedido</th><th>Clienta</th><th>Productos</th><th class="num">Total</th><th>Estado</th>
@@ -591,7 +640,7 @@
     </table></div>
     <p class="muted small" style="margin-top:10px">${lista.length} pedido(s) · Total ${clp(sum(lista, p => calc(p).total))}</p>`;
   }
-
+ 
   function filaPedido(p) {
     const k = calc(p);
     const c = cliente(p.clienteId) || {};
@@ -619,7 +668,7 @@
       </div></td>
     </tr>`;
   }
-
+ 
   /* ----- Detalle de pedido ----- */
   function verPedido(id) {
     const p = pedido(id);
@@ -629,7 +678,7 @@
     const idx = FLUJO.indexOf(p.estado);
     const fueReservado = p.historial.some(h => h.estado === 'reservado') || p.estado === 'reservado';
     const pasos = FLUJO.filter(s => s !== 'reservado' || fueReservado || p.fechaEntregaDeseada);
-
+ 
     const stepper = idx >= 0
       ? `<div class="stepper">${pasos.map((s, i) => {
           const pi = FLUJO.indexOf(s);
@@ -637,15 +686,15 @@
           return `<div class="step ${cls}"><div class="dot">${pi < idx ? '✓' : i + 1}</div><span>${ESTADOS[s].label}</span></div>`;
         }).join('')}</div>`
       : `<div class="transiciones" style="background:var(--gris-100)">Este pedido está ${badge(p.estado)}</div>`;
-
+ 
     const trans = (TRANSICIONES[p.estado] || []).map(e => {
       const cls = e === 'cancelado' || e === 'devuelto' ? 'btn-ghost' : (e === FLUJO[idx + 1] || (p.estado === 'pendiente' && e === 'confirmado')) ? 'btn-primary' : 'btn-ghost';
       return `<button class="btn btn-sm ${cls}" data-action="estado" data-id="${p.id}" data-e="${e}">${ACCION_LABEL[e]}</button>`;
     }).join('');
-
+ 
     const avisoEstados = ['reservado', 'confirmado', 'enviado', 'entregado'].concat(p.estado === 'cancelado' ? ['cancelado'] : []);
     const alcanzado = e => p.estado === e || p.historial.some(h => h.estado === e) || (FLUJO.indexOf(e) >= 0 && FLUJO.indexOf(e) <= idx && e !== 'reservado');
-
+ 
     const cuerpo = `
       <div class="detalle-top">
         <div>
@@ -656,7 +705,7 @@
       </div>
       ${stepper}
       ${trans ? `<div class="transiciones"><span class="label small">Siguiente paso:</span>${trans}</div>` : ''}
-
+ 
       <div class="grid grid-2">
         <div>
           <div class="section-title">Productos</div>
@@ -707,16 +756,16 @@
       ${p.notas ? `<div class="section-title">Notas</div><p style="white-space:pre-line">${esc(p.notas)}</p>` : ''}
       <div class="section-title">Historial</div>
       <ul class="historial">${p.historial.slice().reverse().map(h => `<li><b>${ESTADOS[h.estado]?.label || esc(h.estado)}</b> · ${fmtFechaHora(h.fecha)}</li>`).join('') || '<li>Sin movimientos</li>'}</ul>`;
-
+ 
     const pie = `
       <button class="btn btn-ghost btn-sm left" data-action="eliminar-pedido" data-id="${p.id}">${ICON.trash} Eliminar</button>
       <button class="btn btn-wa btn-sm" data-action="wa-pedido" data-id="${p.id}">${ICON.wa} WhatsApp</button>
       ${VENDIDOS.includes(p.estado) ? `<button class="btn btn-rosa btn-sm" data-action="pdf-pedido" data-id="${p.id}">${ICON.pdf} Comprobante PDF</button>` : ''}
       <button class="btn btn-primary btn-sm" data-action="editar-pedido" data-id="${p.id}">${ICON.edit} Editar</button>`;
-
+ 
     abrirModal({ titulo: `Pedido ${p.numero}`, cuerpo, pie, ancho: 'lg' });
   }
-
+ 
   /* ----- Cambios de estado ----- */
   async function cambiarEstado(id, nuevo) {
     const p = pedido(id);
@@ -739,7 +788,7 @@
     render();
     verPedido(id);
   }
-
+ 
   function modalReserva(p) {
     abrirModal({
       titulo: `Reservar ${p.numero}`,
@@ -762,7 +811,7 @@
       })
     });
   }
-
+ 
   function modalEnvio(p) {
     abrirModal({
       titulo: `Enviar ${p.numero}`,
@@ -790,7 +839,7 @@
       })
     });
   }
-
+ 
   function modalEntrega(p) {
     const k = calc(p);
     abrirModal({
@@ -815,13 +864,13 @@
       })
     });
   }
-
+ 
   function marcarAviso(p, estado, valor) {
     p.avisos[estado] = valor;
     if (valor) p.avisosFecha[estado] = p.avisosFecha[estado] || ahoraISO();
     else delete p.avisosFecha[estado];
   }
-
+ 
   /* ----- Formulario de pedido ----- */
   function formPedido(id, preset = {}) {
     const ed = id ? pedido(id) : null;
@@ -831,11 +880,11 @@
       fechaEntregaDeseada: preset.fecha || '', dropiRef: '', tracking: '', transportadora: '', notas: '', gananciaReal: ''
     };
     if (!p.items.length) p.items.push({ productoId: '', nombre: '', cantidad: 1, precio: 0, costo: 0 });
-
+ 
     const clientesOrd = DB.clientes.slice().sort((a, b) => a.nombre.localeCompare(b.nombre));
     const prodsActivos = DB.productos.filter(x => x.activo !== false || p.items.some(i => i.productoId === x.id))
       .sort((a, b) => a.nombre.localeCompare(b.nombre));
-
+ 
     const cuerpo = `<form id="fPedido">
       <div class="section-title">Clienta</div>
       <div class="form-grid">
@@ -856,7 +905,7 @@
           </div>
         </div>
       </div>
-
+ 
       <div class="section-title">Productos</div>
       ${!DB.productos.length ? `<p class="muted small" style="margin-bottom:8px">Aún no tienes productos en el catálogo. Puedes escribir el producto a mano o <a href="#productos" data-close>crear tus productos</a> para que se carguen con precio y costo.</p>` : ''}
       <div class="table-wrap" style="box-shadow:none">
@@ -866,7 +915,7 @@
         </table>
       </div>
       <button type="button" class="btn btn-ghost btn-sm" id="btnAddItem" style="margin-top:10px">${ICON.plus} Agregar producto</button>
-
+ 
       <div class="section-title">Estado y entrega</div>
       <div class="form-grid g3">
         <div class="field"><label>Fecha del pedido</label><input type="date" name="fechaPedido" value="${esc(p.fechaPedido)}"></div>
@@ -879,7 +928,7 @@
         <div class="field"><label>N° de seguimiento</label><input type="text" name="tracking" value="${esc(p.tracking || '')}"></div>
         <div class="field" id="fieldGanancia" ${p.estado === 'entregado' ? '' : 'hidden'}><label>Ganancia real (CLP)</label><input type="number" step="1" name="gananciaReal" value="${tieneGananciaReal(p) ? num(p.gananciaReal) : ''}" placeholder="Lo que ganaste de verdad"></div>
       </div>
-
+ 
       <div class="section-title">Cobros y costos</div>
       <div class="form-grid g4">
         <div class="field"><label>Envío cobrado a la clienta</label><input type="number" min="0" step="1" name="envioCobrado" value="${num(p.envioCobrado)}"></div>
@@ -888,19 +937,19 @@
         <div class="field"><label>Otros costos</label><input type="number" min="0" step="1" name="otrosCostos" value="${num(p.otrosCostos)}"><span class="hint">Comisiones, publicidad, etc.</span></div>
         <div class="field full"><label>Notas</label><textarea name="notas" placeholder="Detalles de la conversación, colores, horarios…">${esc(p.notas || '')}</textarea></div>
       </div>
-
+ 
       <div class="resumen" id="resumenPedido"></div>
     </form>`;
-
+ 
     const pie = `<button class="btn btn-ghost" data-close>Cancelar</button>
       <button class="btn btn-primary" type="submit" form="fPedido">${ed ? 'Guardar cambios' : 'Crear pedido'}</button>`;
-
+ 
     abrirModal({
       titulo: ed ? `Editar pedido ${ed.numero}` : 'Nuevo pedido', cuerpo, pie, ancho: 'xl',
       alMontar: b => {
         const form = $('#fPedido', b);
         const tbody = $('#itemsBody', b);
-
+ 
         const filaItem = it => {
           const tr = document.createElement('tr');
           tr.innerHTML = `
@@ -936,7 +985,7 @@
           });
           tbody.appendChild(tr);
         };
-
+ 
         const leerItems = () => $$('tr', tbody).map(tr => {
           const sel = $('.i-prod', tr);
           const pid = sel ? sel.value : '';
@@ -948,7 +997,7 @@
             costo: Math.round(num($('.i-costo', tr).value))
           };
         });
-
+ 
         const recalcular = () => {
           $$('tr', tbody).forEach(tr => {
             $('.i-sub', tr).textContent = clp(num($('.i-cant', tr).value) * num($('.i-precio', tr).value));
@@ -965,7 +1014,7 @@
             <div><span>Costos totales</span><b>${clp(k.costos)}</b></div>
             <div class="rosa"><span>Ganancia estimada</span><b>${clp(k.gananciaEst)}</b></div>`;
         };
-
+ 
         p.items.forEach(filaItem);
         $('#btnAddItem', b).addEventListener('click', () => { filaItem({ productoId: '', nombre: '', cantidad: 1, precio: 0, costo: 0 }); recalcular(); });
         form.addEventListener('input', recalcular);
@@ -980,7 +1029,7 @@
           $('#fieldGanancia', b).hidden = e.target.value !== 'entregado';
         });
         recalcular();
-
+ 
         form.addEventListener('submit', e => {
           e.preventDefault();
           const f = form.elements;
@@ -998,7 +1047,7 @@
           if (!items.length) { toast('Agrega al menos un producto al pedido.', 'error'); return; }
           const estado = f.estado.value;
           if (estado === 'reservado' && !f.fechaEntregaDeseada.value) { toast('Un pedido reservado necesita su fecha de entrega deseada.', 'error'); f.fechaEntregaDeseada.focus(); return; }
-
+ 
           const obj = ed || { id: uid(), numero: siguienteNumero(), estado: null, avisos: {}, avisosFecha: {}, historial: [], creado: ahoraISO() };
           const estadoPrevio = obj.estado;
           Object.assign(obj, {
@@ -1038,7 +1087,7 @@
       }
     });
   }
-
+ 
   async function eliminarPedido(id) {
     const p = pedido(id);
     if (!p) return;
@@ -1048,7 +1097,7 @@
     guardar(); cerrarModal(); render();
     toast('Pedido eliminado');
   }
-
+ 
   /* ----- PDF comprobante de confirmación ----- */
   function generarPDF(p) {
     if (!window.jspdf || !window.jspdf.jsPDF) {
@@ -1064,7 +1113,7 @@
     const ROSA = [224, 90, 151], NEGRO = [17, 17, 17], GRIS = [110, 110, 115], ROSA_CL = [252, 236, 243];
     const tienda = cfg.tienda || 'Vittoria Beauty';
     const [n1, ...resto] = tienda.trim().split(/\s+/);
-
+ 
     // Encabezado
     doc.setFillColor(...NEGRO); doc.rect(0, 0, W, 42, 'F');
     doc.setFillColor(...ROSA); doc.rect(0, 42, W, 1.8, 'F');
@@ -1080,7 +1129,7 @@
     doc.text(p.numero, W - M, 26, { align: 'right' });
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(210, 210, 210);
     doc.text('Emitido el ' + fmtFechaLarga(hoy()), W - M, 32, { align: 'right' });
-
+ 
     // Saludo
     let y = 58;
     doc.setTextColor(...NEGRO); doc.setFont('times', 'bold'); doc.setFontSize(18);
@@ -1091,7 +1140,7 @@
     const saludo = doc.splitTextToSize(`Hola ${nombre}, te confirmamos que recibimos tu pedido y ya está en preparación. A continuación encontrarás el detalle de tu compra.`, W - M * 2);
     doc.text(saludo, M, y);
     y += saludo.length * 5 + 6;
-
+ 
     // Cajas de datos
     const boxW = (W - M * 2 - 6) / 2, boxY = y;
     const filasCli = [
@@ -1123,7 +1172,7 @@
     caja(M, 'Datos de la clienta', filasCli);
     caja(M + boxW + 6, 'Datos del pedido', filasPed);
     y = boxY + 50;
-
+ 
     // Tabla de productos
     const cols = { prod: M + 4, cant: 128, precio: 160, sub: W - M - 4 };
     doc.setFillColor(...NEGRO); doc.rect(M, y, W - M * 2, 9, 'F');
@@ -1148,7 +1197,7 @@
     });
     doc.setDrawColor(...ROSA); doc.setLineWidth(0.5); doc.line(M, y, W - M, y);
     y += 8;
-
+ 
     // Totales
     if (y > 240) { doc.addPage(); y = 20; }
     const tx = 128;
@@ -1166,7 +1215,7 @@
     doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
     doc.text('TOTAL', tx, y + 6.8);
     doc.setFontSize(13); doc.text(clp(k.total), cols.sub, y + 7, { align: 'right' });
-
+ 
     // Sello confirmado
     doc.setDrawColor(...ROSA); doc.setLineWidth(0.8);
     doc.roundedRect(M, y - 13, 52, 22, 3, 3, 'S');
@@ -1175,13 +1224,13 @@
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
     doc.text(fmtFecha(p.fechaConfirmado || hoy()), M + 26, y + 4, { align: 'center' });
     y += 22;
-
+ 
     // Notas
     if (p.notasPdf) {
       doc.setTextColor(...GRIS); doc.setFontSize(9);
       doc.text(doc.splitTextToSize(p.notasPdf, W - M * 2), M, y);
     }
-
+ 
     // Pie
     const py = 270;
     doc.setDrawColor(230, 230, 232); doc.setLineWidth(0.3); doc.line(M, py - 8, W - M, py - 8);
@@ -1196,10 +1245,10 @@
     if (contactos) doc.text(contactos, W / 2, py + 9, { align: 'center' });
     doc.setFillColor(...NEGRO); doc.rect(0, 290, W, 7, 'F');
     doc.setFillColor(...ROSA); doc.rect(0, 289.2, W, 0.8, 'F');
-
+ 
     doc.save(`Comprobante-${p.numero}-${slug(c.nombre || nombreCliente(p))}.pdf`);
   }
-
+ 
   /* =========================================================
      CLIENTAS
      ========================================================= */
@@ -1214,7 +1263,7 @@
       ultima: ps.map(p => p.fechaPedido).sort().at(-1)
     };
   }
-
+ 
   function renderClientes(el) {
     el.innerHTML = `
       <div class="toolbar">
@@ -1226,7 +1275,7 @@
     $('#qClientes').addEventListener('input', e => { UI.clientes.q = e.target.value; pintarClientes(); });
     pintarClientes();
   }
-
+ 
   function pintarClientes() {
     const cont = $('#clientesLista');
     if (!cont) return;
@@ -1260,7 +1309,7 @@
     </table></div>
     <p class="muted small" style="margin-top:10px">${lista.length} clienta(s)</p>`;
   }
-
+ 
   function verCliente(id) {
     const c = cliente(id);
     if (!c) return;
@@ -1295,7 +1344,7 @@
         <button class="btn btn-primary btn-sm" data-action="nuevo-pedido" data-cliente="${c.id}">${ICON.plus} Nuevo pedido</button>`
     });
   }
-
+ 
   function formCliente(id) {
     const ed = id ? cliente(id) : null;
     const c = ed || { nombre: '', telefono: '', email: '', rut: '', region: 'Metropolitana', comuna: '', direccion: '', notas: '' };
@@ -1326,7 +1375,7 @@
       })
     });
   }
-
+ 
   async function eliminarCliente(id) {
     const c = cliente(id);
     if (!c) return;
@@ -1337,7 +1386,7 @@
     guardar(); cerrarModal(); render();
     toast('Clienta eliminada');
   }
-
+ 
   /* =========================================================
      PRODUCTOS
      ========================================================= */
@@ -1355,13 +1404,13 @@
     $('#catProductos').addEventListener('change', e => { UI.productos.cat = e.target.value; pintarProductos(); });
     pintarProductos();
   }
-
+ 
   function vendidosProducto(id) {
     let u = 0;
     DB.pedidos.filter(p => VENDIDOS.includes(p.estado)).forEach(p => p.items.forEach(i => { if (i.productoId === id) u += num(i.cantidad); }));
     return u;
   }
-
+ 
   function pintarProductos() {
     const cont = $('#productosLista');
     if (!cont) return;
@@ -1400,7 +1449,7 @@
     </table></div>
     <p class="muted small" style="margin-top:10px">${lista.length} producto(s) · La ganancia unitaria descuenta el costo y el envío de referencia.</p>`;
   }
-
+ 
   function formProducto(id) {
     const ed = id ? producto(id) : null;
     const p = ed || { nombre: '', categoria: '', sku: '', idDropi: '', precio: '', costo: '', costoEnvio: '', imagen: '', link: '', activo: true, notas: '' };
@@ -1450,7 +1499,7 @@
       }
     });
   }
-
+ 
   async function eliminarProducto(id) {
     const p = producto(id);
     if (!p) return;
@@ -1459,7 +1508,7 @@
     guardar(); cerrarModal(); render();
     toast('Producto eliminado');
   }
-
+ 
   /* =========================================================
      TAREAS
      ========================================================= */
@@ -1477,7 +1526,7 @@
     const prio = { alta: 0, media: 1, baja: 2 };
     const lista = DB.tareas.filter(filtros[UI.tareas.filtro]).sort((a, b) =>
       (a.hecha - b.hecha) || (a.fecha || '9999').localeCompare(b.fecha || '9999') || (prio[a.prioridad] ?? 1) - (prio[b.prioridad] ?? 1));
-
+ 
     el.innerHTML = `
       <div class="toolbar">
         <div class="chips" style="margin:0">${Object.keys(filtros).map(k => `<button class="chip ${UI.tareas.filtro === k ? 'active' : ''}" data-action="filtro-tareas" data-f="${k}">${nombres[k]}<span class="n">${DB.tareas.filter(filtros[k]).length}</span></button>`).join('')}</div>
@@ -1506,7 +1555,7 @@
         </div>`;
       }).join('')}</div>` : vacioHTML('check', UI.tareas.filtro === 'pendientes' ? '¡No tienes tareas pendientes! 💕' : 'No hay tareas en esta vista.', `<button class="btn btn-primary" data-action="nueva-tarea">${ICON.plus} Nueva tarea</button>`)}`;
   }
-
+ 
   function formTarea(id, preset = {}) {
     const ed = id ? tarea(id) : null;
     const t = ed || { titulo: '', descripcion: '', fecha: preset.fecha || hoy(), hora: '', prioridad: 'media', pedidoId: preset.pedidoId || '' };
@@ -1536,7 +1585,7 @@
       })
     });
   }
-
+ 
   async function eliminarTarea(id) {
     const t = tarea(id);
     if (!t) return;
@@ -1545,7 +1594,7 @@
     guardar(); cerrarModal(); render();
     toast('Tarea eliminada');
   }
-
+ 
   /* =========================================================
      CALENDARIO
      ========================================================= */
@@ -1554,7 +1603,7 @@
     const ts = DB.tareas.filter(t => t.fecha === iso);
     return { peds, ts };
   }
-
+ 
   function renderCalendario(el) {
     const { y, m } = UI.cal;
     const primero = new Date(y, m, 1);
@@ -1580,7 +1629,7 @@
     const r = { ini: isoDe(new Date(y, m, 1)), fin: isoDe(new Date(y, m + 1, 0)) };
     const delMes = DB.pedidos.filter(p => enRango(p.fechaEntregaDeseada, r) && !['cancelado', 'devuelto'].includes(p.estado))
       .sort((a, b) => a.fechaEntregaDeseada.localeCompare(b.fechaEntregaDeseada));
-
+ 
     el.innerHTML = `
       <div class="cal-head">
         <button class="icon-btn" data-action="cal-prev" title="Mes anterior">${ICON.left}</button>
@@ -1612,7 +1661,7 @@
         }).join('')}</div>` : '<p class="muted">No hay entregas agendadas este mes.</p>'}
       </div>`;
   }
-
+ 
   function verDia(iso) {
     const { peds, ts } = eventosDelDia(iso);
     const d = fechaDe(iso);
@@ -1633,7 +1682,151 @@
         <button class="btn btn-primary btn-sm" data-action="nuevo-pedido" data-fecha="${iso}">${ICON.plus} Pedido para este día</button>`
     });
   }
-
+ 
+  /* =========================================================
+     GASTOS
+     ========================================================= */
+  function renderGastos(el) {
+    const r = rangoPeriodo(UI.gastos.periodo);
+    const cats = [...new Set([...CATEGORIAS_GASTO, ...DB.gastos.map(g => g.categoria).filter(Boolean)])];
+    const todas = ocurrenciasGastos(r);
+    const lista = todas.filter(o => UI.gastos.cat === 'todas' || o.g.categoria === UI.gastos.cat);
+    const total = sum(todas, o => o.monto);
+    const ganReal = gananciaRealEnRango(r);
+    const neta = ganReal - total;
+    const porCat = {};
+    todas.forEach(o => { const c = o.g.categoria || 'Otros'; porCat[c] = (porCat[c] || 0) + o.monto; });
+    const catList = Object.entries(porCat).sort((a, b) => b[1] - a[1]);
+    const maxCat = Math.max(1, ...catList.map(c => c[1]));
+    const recurrentes = DB.gastos.filter(g => g.tipo === 'mensual')
+      .sort((a, b) => gastoActivo(b) - gastoActivo(a) || num(b.monto) - num(a.monto));
+ 
+    el.innerHTML = `
+      <div class="toolbar">
+        <div class="chips" style="margin:0">
+          ${[['mes', 'Este mes'], ['mesAnt', 'Mes anterior'], ['30', 'Últimos 30 días'], ['anio', 'Este año'], ['todo', 'Todo']]
+            .map(([k, t]) => `<button class="chip ${UI.gastos.periodo === k ? 'active' : ''}" data-action="periodo-gastos" data-p="${k}">${t}</button>`).join('')}
+        </div>
+        <span class="spacer"></span>
+        <button class="btn btn-primary" data-action="nuevo-gasto">${ICON.plus} Nuevo gasto</button>
+      </div>
+ 
+      <div class="kpis">
+        <div class="kpi dark"><div class="kpi-label">Gastos del período</div><div class="kpi-value">${clp(total)}</div><div class="kpi-foot"><b>${todas.length}</b> movimientos</div></div>
+        <div class="kpi rosa"><div class="kpi-label">Fijos mensuales</div><div class="kpi-value">${clp(fijosMensuales())}</div><div class="kpi-foot"><b>${DB.gastos.filter(gastoActivo).length}</b> suscripciones activas</div></div>
+        <div class="kpi"><div class="kpi-label">Ganancia real</div><div class="kpi-value">${clp(ganReal)}</div><div class="kpi-foot">de pedidos entregados en el período</div></div>
+        <div class="kpi ${neta < 0 ? '' : 'rosa'}"><div class="kpi-label">Ganancia neta</div><div class="kpi-value ${neta < 0 ? 'neg' : ''}">${clp(neta)}</div><div class="kpi-foot">ganancia real − gastos</div></div>
+      </div>
+ 
+      <div class="grid grid-3">
+        <div class="span-2">
+          <div class="toolbar" style="margin-bottom:12px">
+            <select id="catGastos" style="width:auto">${opciones([['todas', 'Todas las categorías'], ...cats.map(c => [c, c])], UI.gastos.cat)}</select>
+            <span class="muted small">${lista.length} gasto(s) · ${clp(sum(lista, o => o.monto))}</span>
+          </div>
+          ${lista.length ? `<div class="table-wrap"><table>
+            <thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th>Tipo</th><th class="num">Monto</th><th></th></tr></thead>
+            <tbody>${lista.map(o => `
+              <tr class="clickable" data-action="editar-gasto" data-id="${o.g.id}">
+                <td style="white-space:nowrap">${fmtFecha(o.fecha)}</td>
+                <td><div class="cell-main">${esc(o.g.concepto)}</div>${o.g.notas ? `<div class="cell-sub">${esc(o.g.notas.slice(0, 60))}</div>` : ''}</td>
+                <td><span class="tag rosa">${esc(o.g.categoria || 'Otros')}</span></td>
+                <td>${o.g.tipo === 'mensual' ? '<span class="tag negro">Mensual</span>' : '<span class="tag">Puntual</span>'}</td>
+                <td class="num cell-main">${clp(o.monto)}</td>
+                <td><div class="acciones">
+                  <button class="icon-btn" title="Editar" data-action="editar-gasto" data-id="${o.g.id}">${ICON.edit}</button>
+                  <button class="icon-btn danger" title="Eliminar" data-action="eliminar-gasto" data-id="${o.g.id}">${ICON.trash}</button>
+                </div></td>
+              </tr>`).join('')}</tbody>
+          </table></div>` : vacioHTML('card', 'No hay gastos registrados en este período.', `<button class="btn btn-primary" data-action="nuevo-gasto">${ICON.plus} Registrar gasto</button>`)}
+        </div>
+ 
+        <div>
+          <div class="card">
+            <div class="card-head"><h3>Por categoría</h3><span class="muted small">período</span></div>
+            ${catList.length ? `<div class="bars">${catList.map(([c, v]) => `
+              <div class="bar-row" style="grid-template-columns:1fr 80px">
+                <div><div class="small" style="margin-bottom:5px">${esc(c)}</div><div class="bar-track"><div class="bar-fill" style="width:${(v / maxCat) * 100}%;background:var(--rosa)"></div></div></div>
+                <b style="text-align:right">${clp(v)}</b>
+              </div>`).join('')}</div>` : '<p class="muted">Sin gastos en el período.</p>'}
+          </div>
+ 
+          <div class="card" style="margin-top:20px">
+            <div class="card-head"><h3>Gastos fijos mensuales</h3><span class="tag rosa">${clp(fijosMensuales())}/mes</span></div>
+            ${recurrentes.length ? `<div class="list">${recurrentes.map(g => `
+              <div class="list-item clickable" data-action="editar-gasto" data-id="${g.id}" style="${gastoActivo(g) ? '' : 'opacity:.5'}">
+                <div class="grow"><div class="t">${esc(g.concepto)}</div>
+                  <div class="s">${gastoActivo(g) ? `Se cobra el día ${fechaDe(g.fecha)?.getDate() || '—'} de cada mes` : `Terminado el ${fmtFecha(g.fechaFin)}`}</div></div>
+                <b>${clp(g.monto)}</b>
+              </div>`).join('')}</div>` : '<p class="muted small">Agrega aquí el plan del número, Shopify y otras suscripciones. Se suman solos cada mes.</p>'}
+          </div>
+        </div>
+      </div>`;
+    $('#catGastos')?.addEventListener('change', e => { UI.gastos.cat = e.target.value; render(); });
+  }
+ 
+  function formGasto(id) {
+    const ed = id ? gasto(id) : null;
+    const g = ed || { concepto: '', monto: '', categoria: '', tipo: 'puntual', fecha: hoy(), fechaFin: '', metodoPago: '', notas: '' };
+    const cats = [...new Set([...CATEGORIAS_GASTO, ...DB.gastos.map(x => x.categoria).filter(Boolean)])];
+    abrirModal({
+      titulo: ed ? 'Editar gasto' : 'Nuevo gasto',
+      cuerpo: `<form id="fGasto" class="form-grid">
+        <div class="field full"><label>Concepto <span class="req">*</span></label><input type="text" name="concepto" required value="${esc(g.concepto)}" placeholder="Ej: Plan del número, Shopify Basic, Campaña Meta Ads…"></div>
+        <div class="field"><label>Monto (CLP) <span class="req">*</span></label><input type="number" min="0" step="1" name="monto" required value="${esc(g.monto)}"></div>
+        <div class="field"><label>Categoría</label><input type="text" name="categoria" list="dlCatGastos" value="${esc(g.categoria)}" placeholder="Elige o escribe una"><datalist id="dlCatGastos">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
+        <div class="field"><label>Tipo</label><select name="tipo" id="selTipoGasto">${opciones([['puntual', 'Puntual (una sola vez)'], ['mensual', 'Mensual (se repite cada mes)']], g.tipo)}</select></div>
+        <div class="field"><label id="lblFechaGasto">${g.tipo === 'mensual' ? 'Primer cobro' : 'Fecha'}</label><input type="date" name="fecha" required value="${esc(g.fecha)}"></div>
+        <div class="field" id="fieldFin" ${g.tipo === 'mensual' ? '' : 'hidden'}><label>Fecha de término (opcional)</label><input type="date" name="fechaFin" value="${esc(g.fechaFin || '')}"><span class="hint">Déjala vacía mientras sigas pagándolo.</span></div>
+        <div class="field"><label>Medio de pago</label><input type="text" name="metodoPago" value="${esc(g.metodoPago || '')}" placeholder="Tarjeta, transferencia…"></div>
+        <div class="field full"><label>Notas</label><textarea name="notas">${esc(g.notas || '')}</textarea></div>
+      </form>`,
+      pie: `${ed ? `<button class="btn btn-ghost btn-sm left" data-action="eliminar-gasto" data-id="${ed.id}">${ICON.trash} Eliminar</button>` : ''}
+        ${ed && gastoActivo(ed) ? `<button class="btn btn-ghost btn-sm" data-action="terminar-gasto" data-id="${ed.id}">Terminar suscripción hoy</button>` : ''}
+        <button class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-primary" type="submit" form="fGasto">${ed ? 'Guardar' : 'Registrar gasto'}</button>`,
+      alMontar: b => {
+        const form = $('#fGasto', b);
+        $('#selTipoGasto', b).addEventListener('change', e => {
+          const m = e.target.value === 'mensual';
+          $('#fieldFin', b).hidden = !m;
+          $('#lblFechaGasto', b).textContent = m ? 'Primer cobro' : 'Fecha';
+        });
+        form.addEventListener('submit', e => {
+          e.preventDefault();
+          const f = Object.fromEntries(new FormData(form));
+          Object.keys(f).forEach(k => f[k] = String(f[k] ?? '').trim());
+          if (!f.concepto) { toast('Escribe el concepto del gasto.', 'error'); return; }
+          f.monto = Math.round(num(f.monto));
+          if (!f.categoria) f.categoria = 'Otros';
+          if (f.tipo !== 'mensual') f.fechaFin = '';
+          if (f.fechaFin && f.fechaFin < f.fecha) { toast('La fecha de término no puede ser antes del primer cobro.', 'error'); return; }
+          if (ed) Object.assign(ed, f);
+          else DB.gastos.push({ id: uid(), ...f, creado: ahoraISO() });
+          guardar(); cerrarModal(); render();
+          toast(ed ? 'Gasto actualizado' : 'Gasto registrado');
+        });
+      }
+    });
+  }
+ 
+  async function eliminarGasto(id) {
+    const g = gasto(id);
+    if (!g) return;
+    const extra = g.tipo === 'mensual' ? ' Se borrarán todos sus cobros mensuales. Si ya no lo pagas, mejor usa "Terminar suscripción" para conservar el historial.' : '';
+    if (!await confirmar(`¿Eliminar el gasto "${g.concepto}"?${extra}`, { ok: 'Eliminar', peligro: true })) return;
+    DB.gastos = DB.gastos.filter(x => x.id !== id);
+    guardar(); cerrarModal(); render();
+    toast('Gasto eliminado');
+  }
+ 
+  function terminarGasto(id) {
+    const g = gasto(id);
+    if (!g) return;
+    g.fechaFin = hoy();
+    guardar(); cerrarModal(); render();
+    toast(`"${g.concepto}" terminado. Ya no se sumará en los próximos meses.`);
+  }
+ 
   /* =========================================================
      AJUSTES Y RESPALDO
      ========================================================= */
@@ -1661,7 +1854,7 @@
               Descarga un respaldo seguido y, para usar el sistema en otro equipo, impórtalo allá.</p>
             <dl class="info-list" style="margin-bottom:18px">
               <dt>Último respaldo</dt><dd>${cfg.ultimoRespaldo ? fmtFechaHora(cfg.ultimoRespaldo) : 'Nunca'}</dd>
-              <dt>Registros</dt><dd>${DB.clientes.length} clientas · ${DB.productos.length} productos · ${DB.pedidos.length} pedidos · ${DB.tareas.length} tareas</dd>
+              <dt>Registros</dt><dd>${DB.clientes.length} clientas · ${DB.productos.length} productos · ${DB.pedidos.length} pedidos · ${DB.tareas.length} tareas · ${DB.gastos.length} gastos</dd>
               <dt>Tamaño</dt><dd>${(tam / 1024).toFixed(1).replace('.', ',')} KB</dd>
             </dl>
             <div class="acciones" style="justify-content:flex-start;flex-wrap:wrap;gap:10px">
@@ -1688,7 +1881,7 @@
       toast('Datos de la tienda guardados');
     });
   }
-
+ 
   function exportar() {
     DB.config.ultimoRespaldo = ahoraISO();
     guardar();
@@ -1701,7 +1894,7 @@
     toast('Respaldo descargado 💾');
     if (vistaActual === 'ajustes' || vistaActual === 'dashboard') render();
   }
-
+ 
   function importar(file) {
     const reader = new FileReader();
     reader.onload = async () => {
@@ -1719,7 +1912,7 @@
     };
     reader.readAsText(file);
   }
-
+ 
   async function borrarTodo() {
     if (!await confirmar('¿Borrar TODOS los datos (clientas, productos, pedidos y tareas)? Descarga un respaldo antes. Esta acción no se puede deshacer.', { ok: 'Sí, borrar todo', peligro: true })) return;
     const cfg = { ...DB.config };
@@ -1728,7 +1921,7 @@
     guardar(); location.hash = '#dashboard'; render();
     toast('Datos borrados');
   }
-
+ 
   async function cargarEjemplo() {
     if ((DB.pedidos.length || DB.clientes.length || DB.productos.length) &&
       !await confirmar('Esto reemplazará tus datos actuales por datos de ejemplo. ¿Continuar?', { ok: 'Cargar ejemplo', peligro: true })) return;
@@ -1789,7 +1982,7 @@
     mk(5, [[0, 1], [4, 1]], 'reservado', 1, { fechaEntregaDeseada: off(9), avisado: true, notas: 'Lo quiere para el cumpleaños de su mamá.' });
     mk(1, [[2, 1]], 'reservado', 0, { fechaEntregaDeseada: off(16) });
     mk(2, [[5, 3]], 'pendiente', 0, { notas: 'Esperando que confirme el color.' });
-
+ 
     d.tareas = [
       { id: uid(), titulo: 'Subir pedido de Antonia a Dropi', descripcion: 'Revisar stock antes de confirmar.', fecha: off(0), hora: '11:00', prioridad: 'alta', pedidoId: d.pedidos[12].id, hecha: false, creado: ahoraISO() },
       { id: uid(), titulo: 'Publicar historia de nuevos productos', descripcion: '', fecha: off(1), hora: '19:00', prioridad: 'media', pedidoId: '', hecha: false, creado: ahoraISO() },
@@ -1797,11 +1990,21 @@
       { id: uid(), titulo: 'Revisar pagos de Dropi de la semana', descripcion: 'Comparar con ganancias registradas.', fecha: off(4), hora: '', prioridad: 'baja', pedidoId: '', hecha: false, creado: ahoraISO() },
       { id: uid(), titulo: 'Pedir fotos de producto al proveedor', descripcion: '', fecha: off(-3), hora: '', prioridad: 'media', pedidoId: '', hecha: true, creado: ahoraISO() }
     ];
+    const G = (concepto, categoria, monto, tipo, fecha, notas = '') => ({ id: uid(), concepto, categoria, monto, tipo, fecha, fechaFin: '', metodoPago: 'Tarjeta', notas, creado: ahoraISO() });
+    d.gastos = [
+      G('Plan del número WhatsApp Business', 'Plan del número / teléfono', 12990, 'mensual', off(-150)),
+      G('Shopify Basic', 'Shopify / página web', 27500, 'mensual', off(-140)),
+      G('Campaña Meta Ads · lanzamiento', 'Publicidad (Ads)', 45000, 'puntual', off(-120)),
+      G('Campaña Meta Ads · Black Friday', 'Publicidad (Ads)', 60000, 'puntual', off(-20)),
+      G('Campaña Meta Ads · Navidad', 'Publicidad (Ads)', 35000, 'puntual', off(-3)),
+      G('Bolsas y tarjetas de agradecimiento', 'Packaging y regalos', 18900, 'puntual', off(-45)),
+      G('Canva Pro', 'Apps y software', 5990, 'mensual', off(-100))
+    ];
     DB = d;
     guardar(); location.hash = '#dashboard'; render();
     toast('Datos de ejemplo cargados ✨');
   }
-
+ 
   /* =========================================================
      NAVEGACIÓN Y EVENTOS
      ========================================================= */
@@ -1812,10 +2015,11 @@
     productos:  { titulo: 'Productos',  sub: 'Catálogo con precios y costos Dropi',        render: renderProductos },
     tareas:     { titulo: 'Tareas',     sub: 'Lo que tienes que hacer',                    render: renderTareas },
     calendario: { titulo: 'Calendario', sub: 'Entregas reservadas y tareas',               render: renderCalendario },
+    gastos:     { titulo: 'Gastos',     sub: 'Plan del número, Shopify, Ads y todo lo que pagas', render: renderGastos },
     ajustes:    { titulo: 'Ajustes y respaldo', sub: 'Datos de la tienda y copias de seguridad', render: renderAjustes }
   };
   let vistaActual = 'dashboard';
-
+ 
   function navegar() {
     const v = location.hash.slice(1).split('?')[0];
     vistaActual = VISTAS[v] ? v : 'dashboard';
@@ -1826,12 +2030,12 @@
     render();
     window.scrollTo(0, 0);
   }
-
+ 
   function render() {
     const el = $('#view');
     VISTAS[vistaActual].render(el);
   }
-
+ 
   function actualizarChrome() {
     const enCurso = DB.pedidos.filter(p => EN_CURSO.includes(p.estado)).length;
     const h = hoy();
@@ -1846,7 +2050,7 @@
       : 'Tus datos se guardan en este navegador. ¡Respalda seguido!';
     document.title = `${DB.config.tienda || 'Vittoria Beauty'} · Sistema de gestión`;
   }
-
+ 
   const ACCIONES = {
     'periodo': d => { UI.dash.periodo = d.p; render(); },
     'filtro-pedidos': d => { UI.pedidos.estado = d.e; render(); },
@@ -1874,12 +2078,17 @@
     'cal-next': () => { UI.cal.m++; if (UI.cal.m > 11) { UI.cal.m = 0; UI.cal.y++; } render(); },
     'cal-hoy': () => { const n = new Date(); UI.cal = { y: n.getFullYear(), m: n.getMonth() }; render(); },
     'cal-dia': d => verDia(d.d),
+    'periodo-gastos': d => { UI.gastos.periodo = d.p; render(); },
+    'nuevo-gasto': () => formGasto(),
+    'editar-gasto': d => formGasto(d.id),
+    'eliminar-gasto': d => eliminarGasto(d.id),
+    'terminar-gasto': d => terminarGasto(d.id),
     'exportar': () => exportar(),
     'importar': () => $('#importFile').click(),
     'cargar-ejemplo': () => cargarEjemplo(),
     'borrar-todo': () => borrarTodo()
   };
-
+ 
   document.addEventListener('click', e => {
     if (e.target.closest('[data-close]')) { cerrarModal(); return; }
     const el = e.target.closest('[data-action]');
@@ -1888,7 +2097,7 @@
     const fn = ACCIONES[el.dataset.action];
     if (fn) { e.preventDefault(); fn({ ...el.dataset }, el); }
   });
-
+ 
   document.addEventListener('change', e => {
     const t = e.target;
     if (t.matches('[data-aviso]')) {
@@ -1909,7 +2118,7 @@
       setTimeout(render, 150);
     }
   });
-
+ 
   $('#modal').addEventListener('mousedown', e => { if (e.target.id === 'modal') cerrarModal(); });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
@@ -1920,13 +2129,14 @@
   $('#navOverlay').addEventListener('click', () => document.body.classList.remove('nav-open'));
   $('#importFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) importar(f); e.target.value = ''; });
   window.addEventListener('hashchange', navegar);
-
+ 
   // Si otra pestaña cambia los datos, se recargan aquí
   window.addEventListener('storage', e => { if (e.key === STORAGE_KEY) { DB = cargar(); actualizarChrome(); render(); } });
-
+ 
   // Inicio
   const ahora = new Date();
   $('#todayLabel').textContent = `${DIAS[ahora.getDay()]}, ${ahora.getDate()} de ${MESES[ahora.getMonth()]}`;
   actualizarChrome();
   navegar();
 })();
+ 
