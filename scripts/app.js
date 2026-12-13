@@ -5,10 +5,10 @@
    ========================================================= */
 (() => {
   'use strict';
- 
+
   /* ---------------- CONFIGURACIÓN ---------------- */
   const STORAGE_KEY = 'vittoria_erp_v1';
- 
+
   const ESTADOS = {
     pendiente:  { label: 'Pendiente',  cls: 'st-pendiente',  aviso: null },
     reservado:  { label: 'Reservado',  cls: 'st-reservado',  aviso: 'Le avisé que su pedido quedó reservado' },
@@ -34,7 +34,7 @@
     pendiente: 'Reabrir como pendiente', reservado: 'Reservar con fecha', confirmado: 'Confirmar pedido',
     enviado: 'Marcar como enviado', entregado: 'Marcar como entregado', cancelado: 'Cancelar', devuelto: 'Marcar devolución'
   };
- 
+
   const REGIONES = ['Arica y Parinacota', 'Tarapacá', 'Antofagasta', 'Atacama', 'Coquimbo', 'Valparaíso', 'Metropolitana',
     "O'Higgins", 'Maule', 'Ñuble', 'Biobío', 'La Araucanía', 'Los Ríos', 'Los Lagos', 'Aysén', 'Magallanes'];
   const METODOS_PAGO = ['Pago contra entrega', 'Transferencia', 'Efectivo', 'Débito / Crédito', 'Mercado Pago', 'Otro'];
@@ -43,7 +43,7 @@
   const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const MESES_C = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
- 
+
   const ICON = {
     eye: '<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
     edit: '<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>',
@@ -64,7 +64,7 @@
     check: '<svg viewBox="0 0 24 24"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
     truck: '<svg viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>'
   };
- 
+
   /* ---------------- UTILIDADES ---------------- */
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -130,7 +130,7 @@
   const slug = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '');
   const normaliza = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const badge = estado => `<span class="badge ${ESTADOS[estado]?.cls || ''}">${ESTADOS[estado]?.label || esc(estado)}</span>`;
- 
+
   /* ---------------- BASE DE DATOS ---------------- */
   function nuevaDB() {
     return {
@@ -139,7 +139,7 @@
       seq: { pedido: 0 },
       config: {
         tienda: 'Vittoria Beauty',
-        whatsapp: '', instagram: '', email: '',
+        whatsapp: '+56 9 3928 8940', instagram: '@vittoriabeautycl', web: 'vittoriabeuty.cl', email: '', textoPago: '',
         piePdf: '¡Gracias por confiar en Vittoria Beauty! Ante cualquier duda, escríbenos por WhatsApp.',
         ultimoRespaldo: null
       }
@@ -150,6 +150,7 @@
     const out = Object.assign({}, base, d || {});
     out.config = Object.assign({}, base.config, (d && d.config) || {});
     out.seq = Object.assign({}, base.seq, (d && d.seq) || {});
+    ['whatsapp', 'instagram', 'web'].forEach(k => { if (!out.config[k]) out.config[k] = base.config[k]; });
     ['clientes', 'productos', 'pedidos', 'tareas', 'gastos'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
     out.pedidos.forEach(p => {
       p.items = Array.isArray(p.items) ? p.items : [];
@@ -169,7 +170,7 @@
     }
   }
   let DB = cargar();
- 
+
   function guardar() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(DB));
@@ -178,14 +179,14 @@
     }
     actualizarChrome();
   }
- 
+
   const cliente = id => DB.clientes.find(c => c.id === id);
   const producto = id => DB.productos.find(p => p.id === id);
   const pedido = id => DB.pedidos.find(p => p.id === id);
   const tarea = id => DB.tareas.find(t => t.id === id);
   const gasto = id => DB.gastos.find(g => g.id === id);
   const nombreCliente = p => cliente(p.clienteId)?.nombre || p.clienteNombre || '(clienta eliminada)';
- 
+
   function calc(p) {
     const subtotal = sum(p.items, i => num(i.precio) * num(i.cantidad));
     const costoProd = sum(p.items, i => num(i.costo) * num(i.cantidad));
@@ -196,12 +197,12 @@
   const tieneGananciaReal = p => p.gananciaReal !== null && p.gananciaReal !== undefined && p.gananciaReal !== '';
   const gananciaDe = p => (p.estado === 'entregado' && tieneGananciaReal(p)) ? num(p.gananciaReal) : calc(p).gananciaEst;
   const avisoPendiente = p => !!ESTADOS[p.estado]?.aviso && !p.avisos[p.estado];
- 
+
   function siguienteNumero() {
     DB.seq.pedido = (DB.seq.pedido || 0) + 1;
     return 'VB-' + String(DB.seq.pedido).padStart(4, '0');
   }
- 
+
   function aplicarEstado(p, nuevo, fecha) {
     if (p.estado === nuevo) return;
     const f = fecha || hoy();
@@ -213,7 +214,7 @@
     if (nuevo === 'devuelto') p.fechaDevuelto = f;
     p.historial.push({ estado: nuevo, fecha: ahoraISO() });
   }
- 
+
   /* ---------------- WHATSAPP ---------------- */
   function telWA(t) {
     let d = String(t || '').replace(/\D/g, '');
@@ -248,7 +249,7 @@
     if (!t) { toast('Esta clienta no tiene teléfono registrado.', 'error'); return; }
     window.open(`https://wa.me/${t}${texto ? '?text=' + encodeURIComponent(texto) : ''}`, '_blank', 'noopener');
   }
- 
+
   /* ---------------- UI: TOAST / MODAL / CONFIRMAR ---------------- */
   function toast(msg, tipo = 'ok') {
     const el = document.createElement('div');
@@ -258,7 +259,7 @@
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show')));
     setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 400); }, 3400);
   }
- 
+
   function abrirModal({ titulo, cuerpo, pie = '', ancho = 'md', alMontar }) {
     const m = $('#modal');
     m.querySelector('.modal').className = 'modal modal-' + ancho;
@@ -275,7 +276,7 @@
     $('#modal').hidden = true;
     document.body.classList.remove('no-scroll');
   }
- 
+
   function confirmar(msg, { ok = 'Confirmar', peligro = false } = {}) {
     return new Promise(res => {
       const box = $('#confirmBox');
@@ -289,17 +290,17 @@
       $('#confirmCancel').onclick = () => fin(false);
     });
   }
- 
+
   const opciones = (lista, sel, vacio) =>
     (vacio !== undefined ? `<option value="">${esc(vacio)}</option>` : '') +
     lista.map(o => {
       const [v, t] = Array.isArray(o) ? o : [o, o];
       return `<option value="${esc(v)}" ${String(v) === String(sel ?? '') ? 'selected' : ''}>${esc(t)}</option>`;
     }).join('');
- 
+
   const vacioHTML = (icono, texto, boton = '') =>
     `<div class="empty"><div class="em-icon">${ICON[icono] || ''}</div><p>${texto}</p>${boton}</div>`;
- 
+
   /* ---------------- ESTADO DE LA INTERFAZ ---------------- */
   const UI = {
     dash: { periodo: 'mes' },
@@ -310,7 +311,7 @@
     gastos: { periodo: 'mes', cat: 'todas' },
     cal: { y: new Date().getFullYear(), m: new Date().getMonth() }
   };
- 
+
   /* =========================================================
      DASHBOARD
      ========================================================= */
@@ -327,7 +328,7 @@
     return { ini: isoDe(ini), fin: isoDe(fin) };
   }
   const enRango = (iso, r) => !!iso && String(iso).slice(0, 10) >= r.ini && String(iso).slice(0, 10) <= r.fin;
- 
+
   /* Gastos: los mensuales se cobran todos los meses desde su primera fecha
      hasta su fecha de término (si tiene), sin pasar del mes actual. */
   function ocurrenciasGastos(r) {
@@ -355,7 +356,7 @@
   const gananciaRealEnRango = r => sum(DB.pedidos.filter(p => p.estado === 'entregado' && enRango(p.fechaEntregado || p.fechaPedido, r)), gananciaDe);
   const gastoActivo = g => g.tipo === 'mensual' && (!g.fechaFin || g.fechaFin >= hoy());
   const fijosMensuales = () => sum(DB.gastos.filter(gastoActivo), g => num(g.monto));
- 
+
   function renderDashboard(el) {
     const vacio = !DB.pedidos.length && !DB.productos.length && !DB.clientes.length;
     if (vacio) {
@@ -373,7 +374,7 @@
         </div>`;
       return;
     }
- 
+
     const r = rangoPeriodo(UI.dash.periodo);
     const peds = DB.pedidos;
     const ventas = peds.filter(p => VENDIDOS.includes(p.estado) && enRango(p.fechaPedido, r));
@@ -391,28 +392,28 @@
     const pedsPeriodo = peds.filter(p => enRango(p.fechaPedido, r));
     const gastosPer = gastosEnRango(r);
     const neta = ganReal - gastosPer;
- 
+
     // Recordatorio de respaldo
     const ult = DB.config.ultimoRespaldo;
     const diasResp = ult ? Math.floor((Date.now() - new Date(ult)) / 86400000) : null;
     const banner = (DB.pedidos.length && (diasResp === null || diasResp >= 7))
       ? `<div class="banner"><p>${diasResp === null ? 'Aún no has descargado un <b>respaldo</b> de tus datos.' : `Tu último <b>respaldo</b> fue hace ${diasResp} días.`} Tus datos viven en este navegador: descarga un respaldo seguido para no perder nada.</p>
          <button class="btn btn-rosa btn-sm" data-action="exportar">${ICON.download} Descargar respaldo</button></div>` : '';
- 
+
     // Próximas entregas (reservas y pedidos con fecha deseada)
     const proximas = peds
       .filter(p => EN_CURSO.includes(p.estado) && p.fechaEntregaDeseada)
       .sort((a, b) => a.fechaEntregaDeseada.localeCompare(b.fechaEntregaDeseada))
       .slice(0, 7);
- 
+
     const avisos = peds.filter(avisoPendiente)
       .sort((a, b) => (b.historial.at(-1)?.fecha || '').localeCompare(a.historial.at(-1)?.fecha || ''))
       .slice(0, 7);
- 
+
     const tareasPend = DB.tareas.filter(t => !t.hecha)
       .sort((a, b) => (a.fecha || '9999').localeCompare(b.fecha || '9999'))
       .slice(0, 6);
- 
+
     // Top productos del período
     const top = {};
     ventas.forEach(p => p.items.forEach(i => {
@@ -422,11 +423,11 @@
       top[k].monto += num(i.cantidad) * num(i.precio);
     }));
     const topList = Object.values(top).sort((a, b) => b.cant - a.cant).slice(0, 5);
- 
+
     // Distribución por estado (período)
     const porEstado = Object.keys(ESTADOS).map(k => [k, pedsPeriodo.filter(p => p.estado === k).length]);
     const maxEstado = Math.max(1, ...porEstado.map(x => x[1]));
- 
+
     el.innerHTML = `
       ${banner}
       <div class="toolbar">
@@ -435,7 +436,7 @@
             .map(([k, t]) => `<button class="chip ${UI.dash.periodo === k ? 'active' : ''}" data-action="periodo" data-p="${k}">${t}</button>`).join('')}
         </div>
       </div>
- 
+
       <div class="kpis kpis-6">
         <div class="kpi dark">
           <div class="kpi-label">Ventas confirmadas</div>
@@ -468,7 +469,7 @@
           <div class="kpi-foot"><b>${peds.filter(avisoPendiente).length}</b> avisos pendientes · <b>${nuevas}</b> clientas nuevas</div>
         </div>
       </div>
- 
+
       <div class="grid grid-3">
         <div class="card span-2">
           <div class="card-head">
@@ -488,7 +489,7 @@
               </div>`).join('')}
           </div>
         </div>
- 
+
         <div class="card">
           <div class="card-head"><h3>Próximas entregas</h3><a class="link" href="#calendario">Ver calendario</a></div>
           ${proximas.length ? `<div class="list">${proximas.map(p => {
@@ -500,7 +501,7 @@
             </div>`;
           }).join('')}</div>` : `<p class="muted">No hay entregas con fecha agendada.</p>`}
         </div>
- 
+
         <div class="card">
           <div class="card-head"><h3>Avisos pendientes</h3><span class="tag rosa">${peds.filter(avisoPendiente).length}</span></div>
           ${avisos.length ? `<div class="list">${avisos.map(p => `
@@ -513,7 +514,7 @@
               <label class="aviso-chk" title="Marcar como avisada"><input type="checkbox" data-aviso="${p.estado}" data-id="${p.id}"> Avisé</label>
             </div>`).join('')}</div>` : `<p class="muted">¡Todo al día! Todas tus clientas están avisadas 💕</p>`}
         </div>
- 
+
         <div class="card">
           <div class="card-head"><h3>Tareas pendientes</h3><a class="link" href="#tareas">Ver todas</a></div>
           ${tareasPend.length ? `<div class="list">${tareasPend.map(t => `
@@ -527,7 +528,7 @@
             </div>`).join('')}</div>` : `<p class="muted">No tienes tareas pendientes.</p>`}
           <button class="btn btn-ghost btn-sm" style="margin-top:12px" data-action="nueva-tarea">${ICON.plus} Nueva tarea</button>
         </div>
- 
+
         <div class="card span-2">
           <div class="card-head"><h3>Productos más vendidos</h3><span class="muted small">período</span></div>
           ${topList.length ? `<div class="table-wrap" style="box-shadow:none"><table>
@@ -535,7 +536,7 @@
             <tbody>${topList.map(t => `<tr><td class="cell-main">${esc(t.nombre)}</td><td class="num">${t.cant}</td><td class="num">${clp(t.monto)}</td></tr>`).join('')}</tbody>
           </table></div>` : `<p class="muted">Aún no hay ventas confirmadas en este período.</p>`}
         </div>
- 
+
         <div class="card">
           <div class="card-head"><h3>Resumen rápido</h3></div>
           <dl class="info-list">
@@ -549,7 +550,7 @@
         </div>
       </div>`;
   }
- 
+
   function graficoMeses() {
     const h = new Date();
     const meses = [];
@@ -587,7 +588,7 @@
     });
     return s + '</svg>';
   }
- 
+
   /* =========================================================
      PEDIDOS
      ========================================================= */
@@ -610,7 +611,7 @@
     $('#soloAvisos').addEventListener('change', e => { UI.pedidos.soloAvisos = e.target.checked; pintarPedidos(); });
     pintarPedidos();
   }
- 
+
   function pintarPedidos() {
     const cont = $('#pedidosLista');
     if (!cont) return;
@@ -624,13 +625,13 @@
       return normaliza([p.numero, nombreCliente(p), c.telefono, c.comuna, p.dropiRef, p.tracking, p.items.map(i => i.nombre).join(' ')].join(' ')).includes(q);
     });
     lista.sort((a, b) => (b.fechaPedido || '').localeCompare(a.fechaPedido || '') || (b.numero || '').localeCompare(a.numero || ''));
- 
+
     if (!DB.pedidos.length) {
       cont.innerHTML = vacioHTML('bag', 'Aún no tienes pedidos registrados.', `<button class="btn btn-primary" data-action="nuevo-pedido">${ICON.plus} Crear primer pedido</button>`);
       return;
     }
     if (!lista.length) { cont.innerHTML = vacioHTML('search', 'No hay pedidos que coincidan con el filtro.'); return; }
- 
+
     cont.innerHTML = `<div class="table-wrap"><table class="tbl-pedidos">
       <thead><tr>
         <th>Pedido</th><th>Clienta</th><th>Productos</th><th class="num">Total</th><th>Estado</th>
@@ -640,7 +641,7 @@
     </table></div>
     <p class="muted small" style="margin-top:10px">${lista.length} pedido(s) · Total ${clp(sum(lista, p => calc(p).total))}</p>`;
   }
- 
+
   function filaPedido(p) {
     const k = calc(p);
     const c = cliente(p.clienteId) || {};
@@ -668,7 +669,7 @@
       </div></td>
     </tr>`;
   }
- 
+
   /* ----- Detalle de pedido ----- */
   function verPedido(id) {
     const p = pedido(id);
@@ -678,7 +679,7 @@
     const idx = FLUJO.indexOf(p.estado);
     const fueReservado = p.historial.some(h => h.estado === 'reservado') || p.estado === 'reservado';
     const pasos = FLUJO.filter(s => s !== 'reservado' || fueReservado || p.fechaEntregaDeseada);
- 
+
     const stepper = idx >= 0
       ? `<div class="stepper">${pasos.map((s, i) => {
           const pi = FLUJO.indexOf(s);
@@ -686,15 +687,15 @@
           return `<div class="step ${cls}"><div class="dot">${pi < idx ? '✓' : i + 1}</div><span>${ESTADOS[s].label}</span></div>`;
         }).join('')}</div>`
       : `<div class="transiciones" style="background:var(--gris-100)">Este pedido está ${badge(p.estado)}</div>`;
- 
+
     const trans = (TRANSICIONES[p.estado] || []).map(e => {
       const cls = e === 'cancelado' || e === 'devuelto' ? 'btn-ghost' : (e === FLUJO[idx + 1] || (p.estado === 'pendiente' && e === 'confirmado')) ? 'btn-primary' : 'btn-ghost';
       return `<button class="btn btn-sm ${cls}" data-action="estado" data-id="${p.id}" data-e="${e}">${ACCION_LABEL[e]}</button>`;
     }).join('');
- 
+
     const avisoEstados = ['reservado', 'confirmado', 'enviado', 'entregado'].concat(p.estado === 'cancelado' ? ['cancelado'] : []);
     const alcanzado = e => p.estado === e || p.historial.some(h => h.estado === e) || (FLUJO.indexOf(e) >= 0 && FLUJO.indexOf(e) <= idx && e !== 'reservado');
- 
+
     const cuerpo = `
       <div class="detalle-top">
         <div>
@@ -705,7 +706,7 @@
       </div>
       ${stepper}
       ${trans ? `<div class="transiciones"><span class="label small">Siguiente paso:</span>${trans}</div>` : ''}
- 
+
       <div class="grid grid-2">
         <div>
           <div class="section-title">Productos</div>
@@ -756,16 +757,16 @@
       ${p.notas ? `<div class="section-title">Notas</div><p style="white-space:pre-line">${esc(p.notas)}</p>` : ''}
       <div class="section-title">Historial</div>
       <ul class="historial">${p.historial.slice().reverse().map(h => `<li><b>${ESTADOS[h.estado]?.label || esc(h.estado)}</b> · ${fmtFechaHora(h.fecha)}</li>`).join('') || '<li>Sin movimientos</li>'}</ul>`;
- 
+
     const pie = `
       <button class="btn btn-ghost btn-sm left" data-action="eliminar-pedido" data-id="${p.id}">${ICON.trash} Eliminar</button>
       <button class="btn btn-wa btn-sm" data-action="wa-pedido" data-id="${p.id}">${ICON.wa} WhatsApp</button>
       ${VENDIDOS.includes(p.estado) ? `<button class="btn btn-rosa btn-sm" data-action="pdf-pedido" data-id="${p.id}">${ICON.pdf} Comprobante PDF</button>` : ''}
       <button class="btn btn-primary btn-sm" data-action="editar-pedido" data-id="${p.id}">${ICON.edit} Editar</button>`;
- 
+
     abrirModal({ titulo: `Pedido ${p.numero}`, cuerpo, pie, ancho: 'lg' });
   }
- 
+
   /* ----- Cambios de estado ----- */
   async function cambiarEstado(id, nuevo) {
     const p = pedido(id);
@@ -788,7 +789,7 @@
     render();
     verPedido(id);
   }
- 
+
   function modalReserva(p) {
     abrirModal({
       titulo: `Reservar ${p.numero}`,
@@ -811,7 +812,7 @@
       })
     });
   }
- 
+
   function modalEnvio(p) {
     abrirModal({
       titulo: `Enviar ${p.numero}`,
@@ -839,7 +840,7 @@
       })
     });
   }
- 
+
   function modalEntrega(p) {
     const k = calc(p);
     abrirModal({
@@ -864,13 +865,13 @@
       })
     });
   }
- 
+
   function marcarAviso(p, estado, valor) {
     p.avisos[estado] = valor;
     if (valor) p.avisosFecha[estado] = p.avisosFecha[estado] || ahoraISO();
     else delete p.avisosFecha[estado];
   }
- 
+
   /* ----- Formulario de pedido ----- */
   function formPedido(id, preset = {}) {
     const ed = id ? pedido(id) : null;
@@ -880,11 +881,11 @@
       fechaEntregaDeseada: preset.fecha || '', dropiRef: '', tracking: '', transportadora: '', notas: '', gananciaReal: ''
     };
     if (!p.items.length) p.items.push({ productoId: '', nombre: '', cantidad: 1, precio: 0, costo: 0 });
- 
+
     const clientesOrd = DB.clientes.slice().sort((a, b) => a.nombre.localeCompare(b.nombre));
     const prodsActivos = DB.productos.filter(x => x.activo !== false || p.items.some(i => i.productoId === x.id))
       .sort((a, b) => a.nombre.localeCompare(b.nombre));
- 
+
     const cuerpo = `<form id="fPedido">
       <div class="section-title">Clienta</div>
       <div class="form-grid">
@@ -905,7 +906,7 @@
           </div>
         </div>
       </div>
- 
+
       <div class="section-title">Productos</div>
       ${!DB.productos.length ? `<p class="muted small" style="margin-bottom:8px">Aún no tienes productos en el catálogo. Puedes escribir el producto a mano o <a href="#productos" data-close>crear tus productos</a> para que se carguen con precio y costo.</p>` : ''}
       <div class="table-wrap" style="box-shadow:none">
@@ -915,7 +916,7 @@
         </table>
       </div>
       <button type="button" class="btn btn-ghost btn-sm" id="btnAddItem" style="margin-top:10px">${ICON.plus} Agregar producto</button>
- 
+
       <div class="section-title">Estado y entrega</div>
       <div class="form-grid g3">
         <div class="field"><label>Fecha del pedido</label><input type="date" name="fechaPedido" value="${esc(p.fechaPedido)}"></div>
@@ -928,7 +929,7 @@
         <div class="field"><label>N° de seguimiento</label><input type="text" name="tracking" value="${esc(p.tracking || '')}"></div>
         <div class="field" id="fieldGanancia" ${p.estado === 'entregado' ? '' : 'hidden'}><label>Ganancia real (CLP)</label><input type="number" step="1" name="gananciaReal" value="${tieneGananciaReal(p) ? num(p.gananciaReal) : ''}" placeholder="Lo que ganaste de verdad"></div>
       </div>
- 
+
       <div class="section-title">Cobros y costos</div>
       <div class="form-grid g4">
         <div class="field"><label>Envío cobrado a la clienta</label><input type="number" min="0" step="1" name="envioCobrado" value="${num(p.envioCobrado)}"></div>
@@ -937,19 +938,19 @@
         <div class="field"><label>Otros costos</label><input type="number" min="0" step="1" name="otrosCostos" value="${num(p.otrosCostos)}"><span class="hint">Comisiones, publicidad, etc.</span></div>
         <div class="field full"><label>Notas</label><textarea name="notas" placeholder="Detalles de la conversación, colores, horarios…">${esc(p.notas || '')}</textarea></div>
       </div>
- 
+
       <div class="resumen" id="resumenPedido"></div>
     </form>`;
- 
+
     const pie = `<button class="btn btn-ghost" data-close>Cancelar</button>
       <button class="btn btn-primary" type="submit" form="fPedido">${ed ? 'Guardar cambios' : 'Crear pedido'}</button>`;
- 
+
     abrirModal({
       titulo: ed ? `Editar pedido ${ed.numero}` : 'Nuevo pedido', cuerpo, pie, ancho: 'xl',
       alMontar: b => {
         const form = $('#fPedido', b);
         const tbody = $('#itemsBody', b);
- 
+
         const filaItem = it => {
           const tr = document.createElement('tr');
           tr.innerHTML = `
@@ -985,19 +986,20 @@
           });
           tbody.appendChild(tr);
         };
- 
+
         const leerItems = () => $$('tr', tbody).map(tr => {
           const sel = $('.i-prod', tr);
           const pid = sel ? sel.value : '';
           return {
             productoId: pid,
+            sku: pid ? (producto(pid)?.sku || '') : '',
             nombre: (pid ? producto(pid)?.nombre : '') || $('.i-nombre', tr).value.trim(),
             cantidad: Math.max(1, Math.round(num($('.i-cant', tr).value))),
             precio: Math.round(num($('.i-precio', tr).value)),
             costo: Math.round(num($('.i-costo', tr).value))
           };
         });
- 
+
         const recalcular = () => {
           $$('tr', tbody).forEach(tr => {
             $('.i-sub', tr).textContent = clp(num($('.i-cant', tr).value) * num($('.i-precio', tr).value));
@@ -1014,7 +1016,7 @@
             <div><span>Costos totales</span><b>${clp(k.costos)}</b></div>
             <div class="rosa"><span>Ganancia estimada</span><b>${clp(k.gananciaEst)}</b></div>`;
         };
- 
+
         p.items.forEach(filaItem);
         $('#btnAddItem', b).addEventListener('click', () => { filaItem({ productoId: '', nombre: '', cantidad: 1, precio: 0, costo: 0 }); recalcular(); });
         form.addEventListener('input', recalcular);
@@ -1029,7 +1031,7 @@
           $('#fieldGanancia', b).hidden = e.target.value !== 'entregado';
         });
         recalcular();
- 
+
         form.addEventListener('submit', e => {
           e.preventDefault();
           const f = form.elements;
@@ -1047,7 +1049,7 @@
           if (!items.length) { toast('Agrega al menos un producto al pedido.', 'error'); return; }
           const estado = f.estado.value;
           if (estado === 'reservado' && !f.fechaEntregaDeseada.value) { toast('Un pedido reservado necesita su fecha de entrega deseada.', 'error'); f.fechaEntregaDeseada.focus(); return; }
- 
+
           const obj = ed || { id: uid(), numero: siguienteNumero(), estado: null, avisos: {}, avisosFecha: {}, historial: [], creado: ahoraISO() };
           const estadoPrevio = obj.estado;
           Object.assign(obj, {
@@ -1087,7 +1089,7 @@
       }
     });
   }
- 
+
   async function eliminarPedido(id) {
     const p = pedido(id);
     if (!p) return;
@@ -1097,158 +1099,229 @@
     guardar(); cerrarModal(); render();
     toast('Pedido eliminado');
   }
- 
-  /* ----- PDF comprobante de confirmación ----- */
-  function generarPDF(p) {
-    if (!window.jspdf || !window.jspdf.jsPDF) {
-      toast('No se pudo cargar el generador de PDF. Revisa tu conexión a internet.', 'error');
-      return;
-    }
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+
+  /* ----- PDF comprobante de confirmación (diseño Vittoria) ----- */
+  const COMPROBANTE_CSS = `
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Poppins", sans-serif; color: #65564F; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 210mm; height: 297mm; background: #F8F5F0; padding: 8mm 15mm 3mm; }
+
+  .brand { text-align: center; padding-bottom: 4mm; border-bottom: 1.5px solid #E9DED2; }
+  .brand h1 { font-size: 27pt; font-weight: 600; letter-spacing: 7px; line-height: 1.05; }
+  .brand .sub { font-size: 10pt; letter-spacing: 5px; color: #B9A79C; margin-top: 2.5mm; font-weight: 300; text-transform: uppercase; }
+
+  .title-block { text-align: center; margin: 4mm 0 3.5mm; }
+  .title-block h2 { font-size: 17.5pt; font-weight: 600; letter-spacing: 0.5px; }
+  .badge { display: inline-block; margin-top: 3mm; padding: 2.2mm 8mm; background: #D8BFC0; color: #FFF;
+           border-radius: 40px; font-size: 12pt; font-weight: 600; letter-spacing: 2.5px; }
+
+  .meta { display: flex; gap: 4mm; margin-bottom: 3.5mm; }
+  .meta .box { flex: 1; background: #FFF; border: 1px solid #E9DED2; border-radius: 3mm; padding: 3.5mm; text-align: center; }
+  .meta .label { font-size: 9.5pt; letter-spacing: 1.5px; color: #B9A79C; text-transform: uppercase; font-weight: 500; }
+  .meta .value { font-size: 14pt; font-weight: 600; margin-top: 1.5mm; }
+
+  h3.section { font-size: 11.5pt; font-weight: 600; letter-spacing: 3px; text-transform: uppercase; color: #B9A79C;
+               margin-bottom: 2.5mm; padding-bottom: 1.8mm; border-bottom: 1px solid #E9DED2; }
+  .card { background: #FFF; border: 1px solid #E9DED2; border-radius: 3mm; padding: 4.5mm 6mm; margin-bottom: 3.5mm; }
+
+  .row { display: flex; margin-bottom: 2mm; font-size: 13pt; line-height: 1.45; }
+  .row:last-child { margin-bottom: 0; }
+  .row .k { width: 40mm; color: #B9A79C; font-weight: 500; flex-shrink: 0; }
+  .row .v { font-weight: 500; }
+
+  table { width: 100%; border-collapse: collapse; }
+  thead th { font-size: 10pt; letter-spacing: 1.5px; text-transform: uppercase; color: #B9A79C; font-weight: 600;
+             padding-bottom: 2.5mm; border-bottom: 1px solid #E9DED2; text-align: left; }
+  thead th.c { text-align: center; } thead th.r { text-align: right; }
+  tbody td { padding: 3mm 0; font-size: 13.5pt; vertical-align: top; }
+  tbody td.c { text-align: center; } tbody td.r { text-align: right; font-weight: 600; }
+  .pname { font-weight: 600; font-size: 14pt; }
+  .psku { font-size: 10.5pt; color: #B9A79C; margin-top: 1mm; letter-spacing: 1px; }
+
+  .totals { border-top: 1px solid #E9DED2; padding-top: 3.5mm; }
+  .trow { display: flex; justify-content: space-between; font-size: 13pt; margin-bottom: 2.4mm; }
+  .trow .lab { color: #B9A79C; font-weight: 500; }
+  .free { color: #A98F82; font-weight: 600; }
+  .grand { display: flex; justify-content: space-between; align-items: center; background: #E9DED2;
+           border-radius: 2.5mm; padding: 3.5mm 6mm; margin-top: 2.5mm; }
+  .grand .lab { font-size: 13.5pt; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; }
+  .grand .amt { font-size: 20pt; font-weight: 600; }
+
+  .pay { margin-top: 3.5mm; border-top: 1px dashed #E9DED2; padding-top: 3.5mm; text-align: center; }
+  .pay .t { font-size: 13pt; font-weight: 600; }
+  .pay .d { font-size: 11.5pt; color: #A98F82; margin-top: 1.5mm; line-height: 1.45; }
+
+  footer { border-top: 1.5px solid #E9DED2; padding-top: 3.5mm; text-align: center; }
+  footer .thanks { font-size: 13pt; font-weight: 600; margin-bottom: 1.5mm; }
+  footer .c { font-size: 11pt; color: #A98F82; line-height: 1.7; }
+  footer .w { font-size: 9pt; color: #C4B5AB; margin-top: 2mm; letter-spacing: 0.5px; }`;
+
+  const nombreRegion = r => {
+    if (!r) return '';
+    if (r === 'Metropolitana') return 'Región Metropolitana';
+    if (['Biobío', 'Maule'].includes(r)) return 'Región del ' + r;
+    return 'Región de ' + r;
+  };
+  const telBonito = t => {
+    const d = telWA(t);
+    if (d.length === 11 && d.startsWith('569')) return `+56 9 ${d.slice(3, 7)} ${d.slice(7)}`;
+    return t || '';
+  };
+  const numeroComprobante = p => '#' + String(p.numero || '').replace(/^VB-0*/, '');
+
+  function htmlComprobante(p) {
     const cfg = DB.config;
     const c = cliente(p.clienteId) || {};
     const k = calc(p);
-    const W = 210, M = 18;
-    const ROSA = [224, 90, 151], NEGRO = [17, 17, 17], GRIS = [110, 110, 115], ROSA_CL = [252, 236, 243];
-    const tienda = cfg.tienda || 'Vittoria Beauty';
-    const [n1, ...resto] = tienda.trim().split(/\s+/);
- 
-    // Encabezado
-    doc.setFillColor(...NEGRO); doc.rect(0, 0, W, 42, 'F');
-    doc.setFillColor(...ROSA); doc.rect(0, 42, W, 1.8, 'F');
-    doc.setTextColor(255, 255, 255); doc.setFont('times', 'bold'); doc.setFontSize(28);
-    doc.text(n1.toUpperCase(), M, 22);
-    if (resto.length) {
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...ROSA);
-      doc.text(resto.join(' ').toUpperCase().split('').join(' '), M + 0.5, 31);
-    }
-    doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
-    doc.text('COMPROBANTE DE CONFIRMACIÓN', W - M, 17, { align: 'right' });
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(17);
-    doc.text(p.numero, W - M, 26, { align: 'right' });
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(210, 210, 210);
-    doc.text('Emitido el ' + fmtFechaLarga(hoy()), W - M, 32, { align: 'right' });
- 
-    // Saludo
-    let y = 58;
-    doc.setTextColor(...NEGRO); doc.setFont('times', 'bold'); doc.setFontSize(18);
-    doc.text('¡Tu pedido está confirmado!', M, y);
-    y += 7;
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...GRIS);
-    const nombre = (c.nombre || nombreCliente(p)).split(' ')[0];
-    const saludo = doc.splitTextToSize(`Hola ${nombre}, te confirmamos que recibimos tu pedido y ya está en preparación. A continuación encontrarás el detalle de tu compra.`, W - M * 2);
-    doc.text(saludo, M, y);
-    y += saludo.length * 5 + 6;
- 
-    // Cajas de datos
-    const boxW = (W - M * 2 - 6) / 2, boxY = y;
-    const filasCli = [
-      ['Nombre', c.nombre || nombreCliente(p)],
-      ['Teléfono', c.telefono || '—'],
-      ['Dirección', c.direccion || '—'],
-      ['Comuna', [c.comuna, c.region].filter(Boolean).join(', ') || '—']
-    ];
-    const filasPed = [
-      ['N° pedido', p.numero],
-      ['Fecha pedido', fmtFecha(p.fechaPedido)],
-      ['Entrega deseada', p.fechaEntregaDeseada ? fmtFecha(p.fechaEntregaDeseada) : 'A coordinar'],
-      ['Pago', p.metodoPago || '—']
-    ];
-    const caja = (x, titulo, filas) => {
-      doc.setFillColor(...ROSA_CL); doc.roundedRect(x, boxY, boxW, 40, 3, 3, 'F');
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...ROSA);
-      doc.text(titulo.toUpperCase(), x + 5, boxY + 7);
-      let yy = boxY + 14;
-      filas.forEach(([a, v]) => {
-        doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...GRIS);
-        doc.text(a, x + 5, yy);
-        doc.setTextColor(...NEGRO); doc.setFont('helvetica', 'bold');
-        const t = doc.splitTextToSize(String(v), boxW - 38)[0];
-        doc.text(t, x + 33, yy);
-        yy += 6.2;
-      });
-    };
-    caja(M, 'Datos de la clienta', filasCli);
-    caja(M + boxW + 6, 'Datos del pedido', filasPed);
-    y = boxY + 50;
- 
-    // Tabla de productos
-    const cols = { prod: M + 4, cant: 128, precio: 160, sub: W - M - 4 };
-    doc.setFillColor(...NEGRO); doc.rect(M, y, W - M * 2, 9, 'F');
-    doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5);
-    doc.text('PRODUCTO', cols.prod, y + 6);
-    doc.text('CANT.', cols.cant, y + 6, { align: 'center' });
-    doc.text('PRECIO UNIT.', cols.precio, y + 6, { align: 'right' });
-    doc.text('SUBTOTAL', cols.sub, y + 6, { align: 'right' });
-    y += 9;
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
-    p.items.forEach((it, i) => {
-      const lineas = doc.splitTextToSize(it.nombre, cols.cant - cols.prod - 14);
-      const h = Math.max(9, lineas.length * 4.6 + 4.4);
-      if (y + h > 250) { doc.addPage(); y = 20; }
-      if (i % 2 === 0) { doc.setFillColor(250, 245, 248); doc.rect(M, y, W - M * 2, h, 'F'); }
-      doc.setTextColor(...NEGRO);
-      doc.text(lineas, cols.prod, y + 6);
-      doc.text(String(it.cantidad), cols.cant, y + 6, { align: 'center' });
-      doc.text(clp(it.precio), cols.precio, y + 6, { align: 'right' });
-      doc.text(clp(num(it.precio) * num(it.cantidad)), cols.sub, y + 6, { align: 'right' });
-      y += h;
-    });
-    doc.setDrawColor(...ROSA); doc.setLineWidth(0.5); doc.line(M, y, W - M, y);
-    y += 8;
- 
-    // Totales
-    if (y > 240) { doc.addPage(); y = 20; }
-    const tx = 128;
-    const filaTotal = (label, valor) => {
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...GRIS);
-      doc.text(label, tx, y);
-      doc.setTextColor(...NEGRO); doc.text(valor, cols.sub, y, { align: 'right' });
-      y += 6;
-    };
-    filaTotal('Subtotal', clp(k.subtotal));
-    if (num(p.descuento)) filaTotal('Descuento', '-' + clp(p.descuento));
-    filaTotal('Envío', num(p.envioCobrado) ? clp(p.envioCobrado) : 'Incluido');
-    y += 1;
-    doc.setFillColor(...ROSA); doc.roundedRect(tx - 4, y - 1, cols.sub - tx + 8, 12, 2.5, 2.5, 'F');
-    doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
-    doc.text('TOTAL', tx, y + 6.8);
-    doc.setFontSize(13); doc.text(clp(k.total), cols.sub, y + 7, { align: 'right' });
- 
-    // Sello confirmado
-    doc.setDrawColor(...ROSA); doc.setLineWidth(0.8);
-    doc.roundedRect(M, y - 13, 52, 22, 3, 3, 'S');
-    doc.setTextColor(...ROSA); doc.setFont('helvetica', 'bold'); doc.setFontSize(13);
-    doc.text('CONFIRMADO', M + 26, y - 2, { align: 'center' });
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
-    doc.text(fmtFecha(p.fechaConfirmado || hoy()), M + 26, y + 4, { align: 'center' });
-    y += 22;
- 
-    // Notas
-    if (p.notasPdf) {
-      doc.setTextColor(...GRIS); doc.setFontSize(9);
-      doc.text(doc.splitTextToSize(p.notasPdf, W - M * 2), M, y);
-    }
- 
-    // Pie
-    const py = 270;
-    doc.setDrawColor(230, 230, 232); doc.setLineWidth(0.3); doc.line(M, py - 8, W - M, py - 8);
-    doc.setTextColor(...NEGRO); doc.setFont('times', 'italic'); doc.setFontSize(11);
-    doc.text(doc.splitTextToSize(cfg.piePdf || '', W - M * 2), W / 2, py - 2, { align: 'center' });
-    const contactos = [
-      cfg.whatsapp ? 'WhatsApp: ' + cfg.whatsapp : '',
-      cfg.instagram ? 'Instagram: ' + cfg.instagram : '',
-      cfg.email ? cfg.email : ''
-    ].filter(Boolean).join('   ·   ');
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...GRIS);
-    if (contactos) doc.text(contactos, W / 2, py + 9, { align: 'center' });
-    doc.setFillColor(...NEGRO); doc.rect(0, 290, W, 7, 'F');
-    doc.setFillColor(...ROSA); doc.rect(0, 289.2, W, 0.8, 'F');
- 
-    doc.save(`Comprobante-${p.numero}-${slug(c.nombre || nombreCliente(p))}.pdf`);
+    const hConf = p.historial.filter(h => h.estado === 'confirmado').at(-1);
+    const fConf = fechaDe(p.fechaConfirmado) || new Date();
+    const hora = hConf ? new Date(hConf.fecha) : new Date();
+    const unidades = sum(p.items, i => num(i.cantidad));
+    const tienda = (cfg.tienda || 'Vittoria Beauty').trim().split(/\s+/);
+    const contraEntrega = /contra\s*entrega/i.test(p.metodoPago || '');
+    const formaPago = contraEntrega ? 'contra entrega' : (p.metodoPago || 'a convenir').toLowerCase();
+    const descPago = contraEntrega
+      ? 'El pago se realiza al momento de recibir el producto. No se requiere ningún pago por adelantado.'
+      : (cfg.textoPago || '');
+    const direccion = [c.direccion, c.comuna ? 'Comuna de ' + c.comuna : ''].filter(Boolean).join(', ');
+    const ciudad = [c.comuna, nombreRegion(c.region), 'Chile'].filter(Boolean).join(', ');
+    const contacto1 = [cfg.web, cfg.whatsapp ? 'WhatsApp ' + cfg.whatsapp : ''].filter(Boolean).map(esc).join('&nbsp;&nbsp;|&nbsp;&nbsp;');
+    const contacto2 = cfg.instagram ? 'Instagram ' + esc(cfg.instagram) : '';
+
+    return `<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Comprobante de pedido ${esc(numeroComprobante(p))} - ${esc(cfg.tienda || 'Vittoria Beauty')}</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;600&display=swap" rel="stylesheet">
+<style>${COMPROBANTE_CSS}</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="brand">
+    <h1>${esc(tienda[0].toUpperCase())}</h1>
+    <div class="sub">${esc(tienda.slice(1).join(' '))}</div>
+  </div>
+
+  <div class="title-block">
+    <h2>Comprobante de confirmación de pedido</h2>
+    <div class="badge">PEDIDO CONFIRMADO</div>
+  </div>
+
+  <div class="meta">
+    <div class="box"><div class="label">N° de pedido</div><div class="value">${esc(numeroComprobante(p))}</div></div>
+    <div class="box"><div class="label">Fecha</div><div class="value">${pad(fConf.getDate())} / ${pad(fConf.getMonth() + 1)} / ${fConf.getFullYear()}</div></div>
+    <div class="box"><div class="label">Hora</div><div class="value">${pad(hora.getHours())}:${pad(hora.getMinutes())} hrs</div></div>
+  </div>
+
+  <h3 class="section">Datos de envío</h3>
+  <div class="card">
+    <div class="row"><div class="k">Destinataria</div><div class="v">${esc(c.nombre || nombreCliente(p))}</div></div>
+    <div class="row"><div class="k">Dirección</div><div class="v">${esc(direccion || '—')}</div></div>
+    <div class="row"><div class="k">Ciudad / Región</div><div class="v">${esc(ciudad)}</div></div>
+    <div class="row"><div class="k">Teléfono</div><div class="v">${esc(telBonito(c.telefono) || '—')}</div></div>
+  </div>
+
+  <h3 class="section">Detalle del pedido</h3>
+  <div class="card">
+    <table>
+      <thead>
+        <tr><th>Producto</th><th class="c">Cantidad</th><th class="r">Precio</th></tr>
+      </thead>
+      <tbody>
+        ${p.items.map(i => {
+          const sku = i.sku || producto(i.productoId)?.sku || '';
+          return `<tr>
+          <td><div class="pname">${esc(i.nombre)}</div>${sku ? `<div class="psku">SKU: ${esc(sku)}</div>` : ''}</td>
+          <td class="c">${num(i.cantidad)}</td>
+          <td class="r">${clp(num(i.precio) * num(i.cantidad))}</td>
+        </tr>`;
+        }).join('')}
+      </tbody>
+    </table>
+
+    <div class="totals">
+      <div class="trow"><span class="lab">Subtotal (${unidades} ${unidades === 1 ? 'artículo' : 'artículos'})</span><span>${clp(k.subtotal)}</span></div>
+      ${num(p.descuento) ? `<div class="trow"><span class="lab">Descuento</span><span>-${clp(p.descuento)}</span></div>` : ''}
+      <div class="trow"><span class="lab">Envío a domicilio</span>${num(p.envioCobrado) ? `<span>${clp(p.envioCobrado)}</span>` : '<span class="free">GRATIS</span>'}</div>
+      <div class="grand"><span class="lab">Total a pagar</span><span class="amt">${clp(k.total)}</span></div>
+    </div>
+
+    <div class="pay">
+      <div class="t">Forma de pago: ${esc(formaPago)}</div>
+      ${descPago ? `<div class="d">${esc(descPago)}</div>` : ''}
+    </div>
+  </div>
+
+  <footer>
+    <div class="thanks">Gracias por su compra</div>
+    <div class="c">
+      ${contacto1}${contacto1 && contacto2 ? '<br>' : ''}
+      ${contacto2}
+    </div>
+    <div class="w">Comprobante informativo &middot; No constituye boleta ni factura</div>
+  </footer>
+
+</div>
+</body>
+</html>`;
   }
- 
+
+  let generandoPDF = false;
+  async function generarPDF(p) {
+    if (!window.jspdf || !window.jspdf.jsPDF || !window.html2canvas) {
+      toast('No se pudo cargar el generador de PDF. Revisa tu conexión a internet.', 'error');
+      return;
+    }
+    if (generandoPDF) return;
+    generandoPDF = true;
+    const frame = document.createElement('iframe');
+    frame.setAttribute('aria-hidden', 'true');
+    frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;visibility:hidden;';
+    document.body.appendChild(frame);
+    try {
+      const fdoc = frame.contentDocument;
+      fdoc.open(); fdoc.write(htmlComprobante(p)); fdoc.close();
+      await new Promise(r => { if (fdoc.readyState === 'complete') r(); else frame.onload = r; setTimeout(r, 2500); });
+      try { await Promise.race([fdoc.fonts.ready, new Promise(r => setTimeout(r, 2500))]); } catch (e) { /* sin fuentes */ }
+      const page = fdoc.querySelector('.page');
+      // Si hay muchos productos y no cabe en una hoja, se deja crecer y se corta en varias páginas
+      const desborda = page.scrollHeight > page.clientHeight + 2;
+      if (desborda) page.style.height = 'auto';
+      const canvas = await window.html2canvas(page, { scale: 2, backgroundColor: '#F8F5F0', useCORS: true, logging: false, windowWidth: 794 });
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
+      const W = 210, H = 297;
+      const altoTotal = canvas.height * W / canvas.width;
+      if (altoTotal <= H + 0.5) {
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, W, altoTotal);
+      } else {
+        const pxPorPagina = Math.floor(canvas.width * H / W);
+        for (let y = 0, n = 0; y < canvas.height; y += pxPorPagina, n++) {
+          const trozo = document.createElement('canvas');
+          trozo.width = canvas.width;
+          trozo.height = Math.min(pxPorPagina, canvas.height - y);
+          const ctx = trozo.getContext('2d');
+          ctx.fillStyle = '#F8F5F0'; ctx.fillRect(0, 0, trozo.width, trozo.height);
+          ctx.drawImage(canvas, 0, -y);
+          if (n) pdf.addPage();
+          pdf.setFillColor(248, 245, 240); pdf.rect(0, 0, W, H, 'F');
+          pdf.addImage(trozo.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, W, trozo.height * W / trozo.width);
+        }
+      }
+      const c = cliente(p.clienteId) || {};
+      pdf.save(`Comprobante-${numeroComprobante(p).replace('#', '')}-${slug(c.nombre || nombreCliente(p))}.pdf`);
+    } catch (e) {
+      console.error(e);
+      toast('No se pudo generar el comprobante PDF.', 'error');
+    } finally {
+      frame.remove();
+      generandoPDF = false;
+    }
+  }
+
   /* =========================================================
      CLIENTAS
      ========================================================= */
@@ -1263,7 +1336,7 @@
       ultima: ps.map(p => p.fechaPedido).sort().at(-1)
     };
   }
- 
+
   function renderClientes(el) {
     el.innerHTML = `
       <div class="toolbar">
@@ -1275,7 +1348,7 @@
     $('#qClientes').addEventListener('input', e => { UI.clientes.q = e.target.value; pintarClientes(); });
     pintarClientes();
   }
- 
+
   function pintarClientes() {
     const cont = $('#clientesLista');
     if (!cont) return;
@@ -1309,7 +1382,7 @@
     </table></div>
     <p class="muted small" style="margin-top:10px">${lista.length} clienta(s)</p>`;
   }
- 
+
   function verCliente(id) {
     const c = cliente(id);
     if (!c) return;
@@ -1344,7 +1417,7 @@
         <button class="btn btn-primary btn-sm" data-action="nuevo-pedido" data-cliente="${c.id}">${ICON.plus} Nuevo pedido</button>`
     });
   }
- 
+
   function formCliente(id) {
     const ed = id ? cliente(id) : null;
     const c = ed || { nombre: '', telefono: '', email: '', rut: '', region: 'Metropolitana', comuna: '', direccion: '', notas: '' };
@@ -1375,7 +1448,7 @@
       })
     });
   }
- 
+
   async function eliminarCliente(id) {
     const c = cliente(id);
     if (!c) return;
@@ -1386,7 +1459,7 @@
     guardar(); cerrarModal(); render();
     toast('Clienta eliminada');
   }
- 
+
   /* =========================================================
      PRODUCTOS
      ========================================================= */
@@ -1404,13 +1477,13 @@
     $('#catProductos').addEventListener('change', e => { UI.productos.cat = e.target.value; pintarProductos(); });
     pintarProductos();
   }
- 
+
   function vendidosProducto(id) {
     let u = 0;
     DB.pedidos.filter(p => VENDIDOS.includes(p.estado)).forEach(p => p.items.forEach(i => { if (i.productoId === id) u += num(i.cantidad); }));
     return u;
   }
- 
+
   function pintarProductos() {
     const cont = $('#productosLista');
     if (!cont) return;
@@ -1449,7 +1522,7 @@
     </table></div>
     <p class="muted small" style="margin-top:10px">${lista.length} producto(s) · La ganancia unitaria descuenta el costo y el envío de referencia.</p>`;
   }
- 
+
   function formProducto(id) {
     const ed = id ? producto(id) : null;
     const p = ed || { nombre: '', categoria: '', sku: '', idDropi: '', precio: '', costo: '', costoEnvio: '', imagen: '', link: '', activo: true, notas: '' };
@@ -1499,7 +1572,7 @@
       }
     });
   }
- 
+
   async function eliminarProducto(id) {
     const p = producto(id);
     if (!p) return;
@@ -1508,7 +1581,7 @@
     guardar(); cerrarModal(); render();
     toast('Producto eliminado');
   }
- 
+
   /* =========================================================
      TAREAS
      ========================================================= */
@@ -1526,7 +1599,7 @@
     const prio = { alta: 0, media: 1, baja: 2 };
     const lista = DB.tareas.filter(filtros[UI.tareas.filtro]).sort((a, b) =>
       (a.hecha - b.hecha) || (a.fecha || '9999').localeCompare(b.fecha || '9999') || (prio[a.prioridad] ?? 1) - (prio[b.prioridad] ?? 1));
- 
+
     el.innerHTML = `
       <div class="toolbar">
         <div class="chips" style="margin:0">${Object.keys(filtros).map(k => `<button class="chip ${UI.tareas.filtro === k ? 'active' : ''}" data-action="filtro-tareas" data-f="${k}">${nombres[k]}<span class="n">${DB.tareas.filter(filtros[k]).length}</span></button>`).join('')}</div>
@@ -1555,7 +1628,7 @@
         </div>`;
       }).join('')}</div>` : vacioHTML('check', UI.tareas.filtro === 'pendientes' ? '¡No tienes tareas pendientes! 💕' : 'No hay tareas en esta vista.', `<button class="btn btn-primary" data-action="nueva-tarea">${ICON.plus} Nueva tarea</button>`)}`;
   }
- 
+
   function formTarea(id, preset = {}) {
     const ed = id ? tarea(id) : null;
     const t = ed || { titulo: '', descripcion: '', fecha: preset.fecha || hoy(), hora: '', prioridad: 'media', pedidoId: preset.pedidoId || '' };
@@ -1585,7 +1658,7 @@
       })
     });
   }
- 
+
   async function eliminarTarea(id) {
     const t = tarea(id);
     if (!t) return;
@@ -1594,7 +1667,7 @@
     guardar(); cerrarModal(); render();
     toast('Tarea eliminada');
   }
- 
+
   /* =========================================================
      CALENDARIO
      ========================================================= */
@@ -1603,7 +1676,7 @@
     const ts = DB.tareas.filter(t => t.fecha === iso);
     return { peds, ts };
   }
- 
+
   function renderCalendario(el) {
     const { y, m } = UI.cal;
     const primero = new Date(y, m, 1);
@@ -1629,7 +1702,7 @@
     const r = { ini: isoDe(new Date(y, m, 1)), fin: isoDe(new Date(y, m + 1, 0)) };
     const delMes = DB.pedidos.filter(p => enRango(p.fechaEntregaDeseada, r) && !['cancelado', 'devuelto'].includes(p.estado))
       .sort((a, b) => a.fechaEntregaDeseada.localeCompare(b.fechaEntregaDeseada));
- 
+
     el.innerHTML = `
       <div class="cal-head">
         <button class="icon-btn" data-action="cal-prev" title="Mes anterior">${ICON.left}</button>
@@ -1661,7 +1734,7 @@
         }).join('')}</div>` : '<p class="muted">No hay entregas agendadas este mes.</p>'}
       </div>`;
   }
- 
+
   function verDia(iso) {
     const { peds, ts } = eventosDelDia(iso);
     const d = fechaDe(iso);
@@ -1682,7 +1755,7 @@
         <button class="btn btn-primary btn-sm" data-action="nuevo-pedido" data-fecha="${iso}">${ICON.plus} Pedido para este día</button>`
     });
   }
- 
+
   /* =========================================================
      GASTOS
      ========================================================= */
@@ -1700,7 +1773,7 @@
     const maxCat = Math.max(1, ...catList.map(c => c[1]));
     const recurrentes = DB.gastos.filter(g => g.tipo === 'mensual')
       .sort((a, b) => gastoActivo(b) - gastoActivo(a) || num(b.monto) - num(a.monto));
- 
+
     el.innerHTML = `
       <div class="toolbar">
         <div class="chips" style="margin:0">
@@ -1710,14 +1783,14 @@
         <span class="spacer"></span>
         <button class="btn btn-primary" data-action="nuevo-gasto">${ICON.plus} Nuevo gasto</button>
       </div>
- 
+
       <div class="kpis">
         <div class="kpi dark"><div class="kpi-label">Gastos del período</div><div class="kpi-value">${clp(total)}</div><div class="kpi-foot"><b>${todas.length}</b> movimientos</div></div>
         <div class="kpi rosa"><div class="kpi-label">Fijos mensuales</div><div class="kpi-value">${clp(fijosMensuales())}</div><div class="kpi-foot"><b>${DB.gastos.filter(gastoActivo).length}</b> suscripciones activas</div></div>
         <div class="kpi"><div class="kpi-label">Ganancia real</div><div class="kpi-value">${clp(ganReal)}</div><div class="kpi-foot">de pedidos entregados en el período</div></div>
         <div class="kpi ${neta < 0 ? '' : 'rosa'}"><div class="kpi-label">Ganancia neta</div><div class="kpi-value ${neta < 0 ? 'neg' : ''}">${clp(neta)}</div><div class="kpi-foot">ganancia real − gastos</div></div>
       </div>
- 
+
       <div class="grid grid-3">
         <div class="span-2">
           <div class="toolbar" style="margin-bottom:12px">
@@ -1740,7 +1813,7 @@
               </tr>`).join('')}</tbody>
           </table></div>` : vacioHTML('card', 'No hay gastos registrados en este período.', `<button class="btn btn-primary" data-action="nuevo-gasto">${ICON.plus} Registrar gasto</button>`)}
         </div>
- 
+
         <div>
           <div class="card">
             <div class="card-head"><h3>Por categoría</h3><span class="muted small">período</span></div>
@@ -1750,7 +1823,7 @@
                 <b style="text-align:right">${clp(v)}</b>
               </div>`).join('')}</div>` : '<p class="muted">Sin gastos en el período.</p>'}
           </div>
- 
+
           <div class="card" style="margin-top:20px">
             <div class="card-head"><h3>Gastos fijos mensuales</h3><span class="tag rosa">${clp(fijosMensuales())}/mes</span></div>
             ${recurrentes.length ? `<div class="list">${recurrentes.map(g => `
@@ -1764,7 +1837,7 @@
       </div>`;
     $('#catGastos')?.addEventListener('change', e => { UI.gastos.cat = e.target.value; render(); });
   }
- 
+
   function formGasto(id) {
     const ed = id ? gasto(id) : null;
     const g = ed || { concepto: '', monto: '', categoria: '', tipo: 'puntual', fecha: hoy(), fechaFin: '', metodoPago: '', notas: '' };
@@ -1808,7 +1881,7 @@
       }
     });
   }
- 
+
   async function eliminarGasto(id) {
     const g = gasto(id);
     if (!g) return;
@@ -1818,7 +1891,7 @@
     guardar(); cerrarModal(); render();
     toast('Gasto eliminado');
   }
- 
+
   function terminarGasto(id) {
     const g = gasto(id);
     if (!g) return;
@@ -1826,7 +1899,7 @@
     guardar(); cerrarModal(); render();
     toast(`"${g.concepto}" terminado. Ya no se sumará en los próximos meses.`);
   }
- 
+
   /* =========================================================
      AJUSTES Y RESPALDO
      ========================================================= */
@@ -1843,7 +1916,8 @@
             <div class="field"><label>WhatsApp de la tienda</label><input type="tel" name="whatsapp" value="${esc(cfg.whatsapp)}" placeholder="+56 9 1234 5678"></div>
             <div class="field"><label>Instagram</label><input type="text" name="instagram" value="${esc(cfg.instagram)}" placeholder="@vittoriabeauty"></div>
             <div class="field full"><label>Email</label><input type="email" name="email" value="${esc(cfg.email)}"></div>
-            <div class="field full"><label>Mensaje al pie del comprobante</label><textarea name="piePdf">${esc(cfg.piePdf)}</textarea></div>
+            <div class="field full"><label>Página web (pie del comprobante)</label><input type="text" name="web" value="${esc(cfg.web || '')}" placeholder="vittoriabeuty.cl"></div>
+            <div class="field full"><label>Texto de pago para transferencias u otros medios</label><textarea name="textoPago" placeholder="Ej: Pago recibido por transferencia.">${esc(cfg.textoPago || '')}</textarea><span class="hint">En pagos contra entrega el comprobante usa siempre el texto estándar.</span></div>
             <div class="field full"><button class="btn btn-primary" type="submit">Guardar datos</button></div>
           </form>
         </div>
@@ -1881,7 +1955,7 @@
       toast('Datos de la tienda guardados');
     });
   }
- 
+
   function exportar() {
     DB.config.ultimoRespaldo = ahoraISO();
     guardar();
@@ -1894,7 +1968,7 @@
     toast('Respaldo descargado 💾');
     if (vistaActual === 'ajustes' || vistaActual === 'dashboard') render();
   }
- 
+
   function importar(file) {
     const reader = new FileReader();
     reader.onload = async () => {
@@ -1912,7 +1986,7 @@
     };
     reader.readAsText(file);
   }
- 
+
   async function borrarTodo() {
     if (!await confirmar('¿Borrar TODOS los datos (clientas, productos, pedidos y tareas)? Descarga un respaldo antes. Esta acción no se puede deshacer.', { ok: 'Sí, borrar todo', peligro: true })) return;
     const cfg = { ...DB.config };
@@ -1921,7 +1995,7 @@
     guardar(); location.hash = '#dashboard'; render();
     toast('Datos borrados');
   }
- 
+
   async function cargarEjemplo() {
     if ((DB.pedidos.length || DB.clientes.length || DB.productos.length) &&
       !await confirmar('Esto reemplazará tus datos actuales por datos de ejemplo. ¿Continuar?', { ok: 'Cargar ejemplo', peligro: true })) return;
@@ -1982,7 +2056,7 @@
     mk(5, [[0, 1], [4, 1]], 'reservado', 1, { fechaEntregaDeseada: off(9), avisado: true, notas: 'Lo quiere para el cumpleaños de su mamá.' });
     mk(1, [[2, 1]], 'reservado', 0, { fechaEntregaDeseada: off(16) });
     mk(2, [[5, 3]], 'pendiente', 0, { notas: 'Esperando que confirme el color.' });
- 
+
     d.tareas = [
       { id: uid(), titulo: 'Subir pedido de Antonia a Dropi', descripcion: 'Revisar stock antes de confirmar.', fecha: off(0), hora: '11:00', prioridad: 'alta', pedidoId: d.pedidos[12].id, hecha: false, creado: ahoraISO() },
       { id: uid(), titulo: 'Publicar historia de nuevos productos', descripcion: '', fecha: off(1), hora: '19:00', prioridad: 'media', pedidoId: '', hecha: false, creado: ahoraISO() },
@@ -2004,7 +2078,7 @@
     guardar(); location.hash = '#dashboard'; render();
     toast('Datos de ejemplo cargados ✨');
   }
- 
+
   /* =========================================================
      NAVEGACIÓN Y EVENTOS
      ========================================================= */
@@ -2019,7 +2093,7 @@
     ajustes:    { titulo: 'Ajustes y respaldo', sub: 'Datos de la tienda y copias de seguridad', render: renderAjustes }
   };
   let vistaActual = 'dashboard';
- 
+
   function navegar() {
     const v = location.hash.slice(1).split('?')[0];
     vistaActual = VISTAS[v] ? v : 'dashboard';
@@ -2030,12 +2104,12 @@
     render();
     window.scrollTo(0, 0);
   }
- 
+
   function render() {
     const el = $('#view');
     VISTAS[vistaActual].render(el);
   }
- 
+
   function actualizarChrome() {
     const enCurso = DB.pedidos.filter(p => EN_CURSO.includes(p.estado)).length;
     const h = hoy();
@@ -2050,7 +2124,7 @@
       : 'Tus datos se guardan en este navegador. ¡Respalda seguido!';
     document.title = `${DB.config.tienda || 'Vittoria Beauty'} · Sistema de gestión`;
   }
- 
+
   const ACCIONES = {
     'periodo': d => { UI.dash.periodo = d.p; render(); },
     'filtro-pedidos': d => { UI.pedidos.estado = d.e; render(); },
@@ -2060,7 +2134,7 @@
     'editar-pedido': d => formPedido(d.id),
     'eliminar-pedido': d => eliminarPedido(d.id),
     'estado': d => cambiarEstado(d.id, d.e),
-    'pdf-pedido': d => { const p = pedido(d.id); if (p) { generarPDF(p); toast('Comprobante descargado'); } },
+    'pdf-pedido': d => { const p = pedido(d.id); if (p) { generarPDF(p); toast('Generando comprobante…'); } },
     'wa-pedido': d => { const p = pedido(d.id); if (p) abrirWA(cliente(p.clienteId)?.telefono, mensajeWA(p, d.e || p.estado)); },
     'copiar': d => { navigator.clipboard?.writeText(d.texto).then(() => toast('Copiado al portapapeles')); },
     'nuevo-cliente': () => formCliente(),
@@ -2088,7 +2162,7 @@
     'cargar-ejemplo': () => cargarEjemplo(),
     'borrar-todo': () => borrarTodo()
   };
- 
+
   document.addEventListener('click', e => {
     if (e.target.closest('[data-close]')) { cerrarModal(); return; }
     const el = e.target.closest('[data-action]');
@@ -2097,7 +2171,7 @@
     const fn = ACCIONES[el.dataset.action];
     if (fn) { e.preventDefault(); fn({ ...el.dataset }, el); }
   });
- 
+
   document.addEventListener('change', e => {
     const t = e.target;
     if (t.matches('[data-aviso]')) {
@@ -2118,7 +2192,7 @@
       setTimeout(render, 150);
     }
   });
- 
+
   $('#modal').addEventListener('mousedown', e => { if (e.target.id === 'modal') cerrarModal(); });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
@@ -2129,14 +2203,13 @@
   $('#navOverlay').addEventListener('click', () => document.body.classList.remove('nav-open'));
   $('#importFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) importar(f); e.target.value = ''; });
   window.addEventListener('hashchange', navegar);
- 
+
   // Si otra pestaña cambia los datos, se recargan aquí
   window.addEventListener('storage', e => { if (e.key === STORAGE_KEY) { DB = cargar(); actualizarChrome(); render(); } });
- 
+
   // Inicio
   const ahora = new Date();
   $('#todayLabel').textContent = `${DIAS[ahora.getDay()]}, ${ahora.getDate()} de ${MESES[ahora.getMonth()]}`;
   actualizarChrome();
   navegar();
 })();
- 
